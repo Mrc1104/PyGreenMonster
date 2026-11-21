@@ -8,13 +8,13 @@
 #include <algorithm>
 
 namespace BMW {
-	class Amplitude
+	class BaseAmplitude
 	{
 	public:
 		static constexpr std::string_view EPIC_PV_SUFFIX{":AMPLITUDE"};
 		using dataType = double;
-		virtual ~Amplitude() = default;
-		virtual std::unique_ptr<Amplitude> Clone() const = 0;
+		virtual ~BaseAmplitude() = default;
+		virtual std::unique_ptr<BaseAmplitude> Clone() const = 0;
 		virtual void Attach(std::string_view pv) = 0;
 		virtual void Set(dataType input) = 0;
 		virtual dataType Get() const = 0;
@@ -45,14 +45,14 @@ namespace BMW {
 
 
 	template<typename Bounds>
-	class WaveAmplitude : public Amplitude
+	class WaveAmplitude : public BaseAmplitude
 	{
 	public:
-		using dataType = Amplitude::dataType;
+		using dataType = BaseAmplitude::dataType;
 		static constexpr dataType lower_bound_ = Bounds::lower_bound_;
 		static constexpr dataType upper_bound_ = Bounds::upper_bound_;
 		WaveAmplitude() = default;
-		std::unique_ptr<Amplitude> Clone() const override;
+		std::unique_ptr<BaseAmplitude> Clone() const override;
 		explicit WaveAmplitude(dataType input);
 		WaveAmplitude(std::string_view pv, dataType input = lower_bound_);
 		void Attach(std::string_view pv) override;
@@ -65,21 +65,21 @@ namespace BMW {
 		dataType value_{Bounds::lower_bound_};
 		EpicChannel* channel_{nullptr};
 	};
-	class Ampl : public Amplitude
+	class Amplitude : public BaseAmplitude
 	{
 		// Look into placement new
-		std::unique_ptr<Amplitude> ptr_;
+		std::unique_ptr<BaseAmplitude> ptr_;
 	public:
-		using dataType = Amplitude::dataType;
-		Ampl();
-		Ampl(dataType input);
-		Ampl(std::string_view pv, dataType input = dataType{});
-		template<typename T> Ampl(T&& ampl);
-		std::unique_ptr<Amplitude> Clone() const;
-		Ampl(Ampl const& other);
-		Ampl& operator=(Ampl const& other);
-		Ampl(Ampl && other) noexcept = default;
-		Ampl& operator=(Ampl && other) noexcept = default;
+		using dataType = BaseAmplitude::dataType;
+		Amplitude();
+		Amplitude(dataType input);
+		Amplitude(std::string_view pv, dataType input = dataType{});
+		template<typename T> Amplitude(T&& ampl);
+		std::unique_ptr<BaseAmplitude> Clone() const;
+		Amplitude(Amplitude const& other);
+		Amplitude& operator=(Amplitude const& other);
+		Amplitude(Amplitude && other) noexcept = default;
+		Amplitude& operator=(Amplitude && other) noexcept = default;
 		void Attach(std::string_view pv) override;
 		void Set(dataType input) override;
 		dataType Get() const override;
@@ -89,7 +89,7 @@ namespace BMW {
 	};
 
 	template<typename Bounds>
-	std::unique_ptr<Amplitude> WaveAmplitude<Bounds>::Clone() const
+	std::unique_ptr<BaseAmplitude> WaveAmplitude<Bounds>::Clone() const
 	{
 		return std::make_unique<WaveAmplitude<Bounds>>( *this );
 	}
@@ -164,7 +164,7 @@ namespace BMW {
 
 
 	template<typename T>
-	Ampl::Ampl(T&& ampl) : ptr_(std::make_unique<std::decay_t<T>>(std::forward<T>(ampl))) { }
+	Amplitude::Amplitude(T&& ampl) : ptr_(std::make_unique<std::decay_t<T>>(std::forward<T>(ampl))) { }
 
 
 	using RampAmplitude = WaveAmplitude<RampBounds>;

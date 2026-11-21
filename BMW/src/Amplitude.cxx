@@ -2,18 +2,18 @@
 #include "Waveforms.h"
 using namespace BMW;
 
-Ampl::Ampl() : ptr_(std::make_unique<SineAmplitude>()) {}
-Ampl::Ampl(dataType input) : Ampl()
+Amplitude::Amplitude() : ptr_(std::make_unique<SineAmplitude>()) {}
+Amplitude::Amplitude(dataType input) : Amplitude()
 {
 	Set(input);
 }
 
-Ampl::Ampl(std::string_view pv, dataType input) : Ampl(input)
+Amplitude::Amplitude(std::string_view pv, dataType input) : Amplitude(input)
 {
 	Attach(pv);
 }
-Ampl::Ampl(Ampl const& other) : ptr_( other.ptr_ ? other.ptr_->Clone() : nullptr ) {}
-Ampl& Ampl::operator=(Ampl const& other)
+Amplitude::Amplitude(Amplitude const& other) : ptr_( other.ptr_ ? other.ptr_->Clone() : nullptr ) {}
+Amplitude& Amplitude::operator=(Amplitude const& other)
 {
 	if( this != &other ) {
 		ptr_ = other.ptr_ ? other.ptr_->Clone() : nullptr;
@@ -21,36 +21,36 @@ Ampl& Ampl::operator=(Ampl const& other)
 	return *this;
 }
 
-void Ampl::Set(dataType input) 
+void Amplitude::Set(dataType input) 
 {
 	ptr_->Set(input);
 }
-Ampl::dataType Ampl::Get() const
+Amplitude::dataType Amplitude::Get() const
 {
 	return ptr_->Get();
 }
 
-std::unique_ptr<Amplitude> Ampl::Clone() const
+std::unique_ptr<BaseAmplitude> Amplitude::Clone() const
 {
 	return ptr_->Clone();
 }
 
-void Ampl::Attach(std::string_view pv)
+void Amplitude::Attach(std::string_view pv)
 {
 	ptr_->Attach(pv);
 }
 
-bool Ampl::Broadcast()
+bool Amplitude::Broadcast()
 {
 	return ptr_->Broadcast();
 }
-bool Ampl::SetAndBroadcast(dataType input)
+bool Amplitude::SetAndBroadcast(dataType input)
 {
 	ptr_->Set(input);
 	return ptr_->Broadcast();
 }
 
-std::optional<Ampl::dataType> Ampl::GetRemote() const
+std::optional<Amplitude::dataType> Amplitude::GetRemote() const
 {
 	return ptr_->GetRemote();	
 }
