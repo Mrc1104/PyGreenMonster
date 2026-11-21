@@ -11,7 +11,14 @@ class Example(BaseTab):
   def SendExampleMsg(self):
     for coil in self.CoilManager:
         self.sender.Send(bmw.CreateMsg(coil, bmw.BMWMsgType(0), bmw.BMWSubSys(0), Msg.CreateDblMsg(0.0)))
+        break
     return
+  def CheckForMsg(self):
+    while (msg := self.receiver.CheckForMsg()) is not None:
+          print("Message received!")
+          self.receiver.PrintMsg(msg)
+    print("No new messages")
+    self.after(1000, self.CheckForMsg)
   def __init__(self, tab):
     super().__init__(tab)
     ## Tools frame
@@ -27,6 +34,10 @@ class Example(BaseTab):
 
     self.CoilManager = bmw.BeamModCoils()
     self.sender = bmw.BMWMsgSender()
+    self.receiver = bmw.BMWMsgReceiver()
+
+    #self.PrintTimer()
+    self.CheckForMsg()
 
     apply_frame = tk.Frame(tools_frame, bg=gmc.pewter)
     apply_frame.pack(fill='x')
@@ -117,3 +128,7 @@ class Example(BaseTab):
   def CleanUp(self):
      bmw.BeamModShutdown()
      print("Example::Destory called")
+  def PrintTimer(self):
+    print("1 sec has passed")
+    self.after(1000, self.PrintTimer)
+

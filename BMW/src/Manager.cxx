@@ -1,4 +1,5 @@
 #include "Manager.h"
+#include <iostream>
 
 using namespace BMW;
 
@@ -9,6 +10,7 @@ Manager::Manager() : outgoing_{}, sender_(outgoing_), incoming_{}, incoming_send
 			auto msg = this->incoming_.wait_and_pop();
 			PrintBMWMsg(&msg);
 			DeleteBMWMessage(&msg);
+ 			sender_.send(CreateBMWMessage(nullptr, Request, Freq, CreateMessage(5)));
 		}
 	});
  

@@ -51,6 +51,8 @@ class BMWMsg(ctypes.Structure):
                 ("msg_type", ctypes.c_int),
                 ("msg_sys" , ctypes.c_int),
                 ("content" , Msg.Message)]
+    def __del__(self):
+        DeleteMsg(self)
 
 CreateListOfCoils = wrap_function(BMWLib, "CreateListOfHallACoils", OpaquePointer  , [ctypes.POINTER(ctypes.c_size_t)])
 DeleteListOfCoils = wrap_function(BMWLib, "DestroyListOfCoils"    , None           , [OpaquePointer, ctypes.c_size_t] )
@@ -67,9 +69,9 @@ GetCoilId         = wrap_function(BMWLib, "GetCoilId"             , ctypes.c_int
 GetCoilType       = wrap_function(BMWLib, "GetModType"            , ctypes.c_int   , [OpaquePointer]                  )
 GetCoilStatus     = wrap_function(BMWLib, "GetStatus"             , ctypes.c_int   , [OpaquePointer]                  )
 
-EnableBeamMod     = wrap_function(BMWLib, "EnableBeamMod"         , ctypes.c_bool  , None                             )
-DisableBeamMod    = wrap_function(BMWLib, "DisableBeamMod"        , ctypes.c_bool  , None                             )
-IsBeamModEnabled  = wrap_function(BMWLib, "isBeamModEnabled"      , ctypes.c_bool  , None                             )
+#EnableBeamMod     = wrap_function(BMWLib, "EnableBeamMod"         , ctypes.c_bool  , None                             )
+#DisableBeamMod    = wrap_function(BMWLib, "DisableBeamMod"        , ctypes.c_bool  , None                             )
+#IsBeamModEnabled  = wrap_function(BMWLib, "isBeamModEnabled"      , ctypes.c_bool  , None                             )
 
 BeamModStartup    = wrap_function(BMWLib, "BeamModStartup"        , ctypes.c_bool  , None                             )
 BeamModShutdown   = wrap_function(BMWLib, "BMWShutdown"           , None           , None                             )
@@ -80,6 +82,8 @@ CheckForMsg       = wrap_function(BMWLib, "CheckForMsg"           , ctypes.c_boo
 SendMsg           = wrap_function(BMWLib, "SendMsg"               , None           , [OpaquePointer, ctypes.POINTER(BMWMsg)])
 CreateMsg         = wrap_function(BMWLib, "CreateBMWMessage"      , BMWMsg         , [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, Msg.Message])
 DeleteMsg         = wrap_function(BMWLib, "DeleteBMWMessage"      , None           , [ctypes.POINTER(BMWMsg)]         )
+PrintMsg_          = wrap_function(BMWLib, "PrintBMWMsg"           , None           , [ctypes.POINTER(BMWMsg)]         )
+
 
 class BMWMsgSender(OpaquePointer):
     def __init__(self):
@@ -91,10 +95,13 @@ class BMWMsgSender(OpaquePointer):
 class BMWMsgReceiver(OpaquePointer):
     def __init__(self):
         self._receiver = GetReceiver()
-    def CheckForMsg(self):
+    def CheckForMsg(self) -> BMWMsg | None:
         msg = BMWMsg()
-        new_message_flag = CheckForMsg(self._receiver, ctypes.byref(msg))
-        return new_message_flag, msg
+        if CheckForMsg(self._receiver, ctypes.byref(msg)):
+            return msg
+        return None
+    def PrintMsg(self, msg : BMWMsg):
+        PrintMsg_(ctypes.byref(msg))
 
 
 class BMWCoils:

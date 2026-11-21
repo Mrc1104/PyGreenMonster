@@ -16,7 +16,7 @@ void DeleteBMWMessage(BMWMsg* msg)
 void PrintBMWMsg(BMWMsg* msg)
 {
 	using namespace BMW;
-	std::cout << "coil: " << static_cast<Coil*>( msg->coil )->GetName() << '\n';
+	if(msg->coil) std::cout << "coil: " << static_cast<Coil*>( msg->coil )->GetName() << '\n';
 	std::cout << "msg type: " << (msg->msg_type == Request ? "Request" : "Command") << '\n';
 	std::cout << "msg sys:  " << msg->msg_sys << '\n';
 	PrintMessage(&msg->msg);
