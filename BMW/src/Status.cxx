@@ -44,6 +44,7 @@ State::~State()
 State::State(State const& other)
 : channel_(other.channel_)
 {
+	if(channel_) channel_->StartMonitoring(this);
 	status_.Store(other.status_.Load());
 }
 
