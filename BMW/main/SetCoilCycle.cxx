@@ -59,7 +59,7 @@ int main(int argc, char** argv)
 	}
 
 	print_section_header("Enable Master Switch");
-	auto& master = MasterSwitch::Instance();
+	auto master = MasterSwitch();
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
 	if( master.Enable() == false ) {
 		std::cout << "Failed to Enable Beam Mod. Exiting\n";

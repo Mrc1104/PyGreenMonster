@@ -1,5 +1,6 @@
 #include "c_api.h"
 #include "Coil.h"
+#include <unistd.h>
 int main()
 {
 	std::size_t items = 0;

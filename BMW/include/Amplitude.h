@@ -5,6 +5,7 @@
 #include <string_view>
 #include <iostream>
 #include <optional>
+#include <algorithm>
 
 namespace BMW {
 	class Amplitude
