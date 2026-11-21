@@ -12,46 +12,15 @@
 BMWCoilObj CreateListOfHallACoils(std::size_t* items)
 {
 	using namespace BMW;
-
-	auto& meta = MetaData::Instance();
-	// Loop once to get the size
-	std::size_t counter{0};
-	counter = 0;
-	for([[maybe_unused]] auto& data : meta.GetHallA()) {
-		counter++;
-	}
-	*items = counter;
-	if(counter == 0) return nullptr;
-
-	void* buffer = std::malloc(counter * sizeof(Coil));
-	if(!buffer) {
-		*items = 0;
-		return nullptr;
-	}
-
-	counter = 0;
-	Coil* coil_array = static_cast<Coil*>( buffer );
-	// Loop twice to fill
-	for(auto& data : meta.GetHallA()) {
-		std::cout << "Creating coil #" << counter << '\n';
-		new (&coil_array[counter++]) Coil(data);
-	}
-	return static_cast<BMWCoilObj>( coil_array );
+	return Manager::Instance().GetListofCoils(*items);
 }
 void DestroyListOfCoils(BMWCoilObj coil, std::size_t items)
 {
-	using namespace BMW;
-	if(coil == nullptr) return;
-	auto arr = static_cast<Coil*>(coil);
-	for( std::size_t i = 0; i < items; i++) {
-		std::cout << "Destroying coil #" << i << '\n';
-		arr[i].~Coil();
-	}
-	free( arr );
+	return;
 }
 
 std::size_t GetCoilMemSize()
-{ 
+{
 	using namespace BMW;
 	return sizeof(Coil);
 }
@@ -115,7 +84,7 @@ Modtype GetModType(BMWCoilObj coil)
 	auto ptr = static_cast<Coil*>(coil);
 	return ptr->GetModType();
 }
-
+/*
 bool EnableBeamMod()
 {
 	using namespace BMW;
@@ -131,14 +100,13 @@ bool isBeamModEnabled()
 	using namespace BMW;
 	return MasterSwitch::Instance().isEnabled();
 }
-bool BeamModStartup()
+*/
+void BeamModStartup()
 {
 	// This routine makes sure that the Global switch
 	// is instantiated. It waits for a set time and then
 	// attempts to read the value
 	using namespace BMW;
 	auto& manager       = Manager::Instance();
-	auto& master_switch = MasterSwitch::Instance();
-	std::this_thread::sleep_for(std::chrono::milliseconds(250));
-	return master_switch.isEnabled();
+	return;
 }

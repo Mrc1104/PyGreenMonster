@@ -14,15 +14,12 @@ namespace BMW
 		EpicChannel* channel_{nullptr};
 		AtomicEpicsType<int> status_{static_cast<int>(DISABLE)};
 
+	public:
 		MasterSwitch();
 		~MasterSwitch();
-	public:
-		// Only reason this is a singleton is to make the C-API easier
-		// And I guess because the constructor blocks the thread for ~0.75sec
-		// so preventing excessive ctor calls is preferred
-		static MasterSwitch& Instance();
-		MasterSwitch(MasterSwitch const&) = delete;
-		MasterSwitch& operator=(MasterSwitch const&) = delete;
+		MasterSwitch(MasterSwitch const& other) = delete;
+		MasterSwitch& operator=(MasterSwitch const& other) = delete;
+
 		bool Enable();
 		bool Disable();
 		bool isEnabled() const;

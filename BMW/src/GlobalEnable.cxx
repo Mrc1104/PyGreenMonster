@@ -17,12 +17,6 @@ MasterSwitch::~MasterSwitch()
 	channel_->StopMonitoring(this);
 }
 
-MasterSwitch& MasterSwitch::Instance()
-{
-	static MasterSwitch instance;
-	return instance;
-}
-
 bool MasterSwitch::Enable()
 {
 	auto fut = channel_->PutAsync(MasterSwitch::ENABLE);

@@ -3,6 +3,11 @@
 #include "BMWMessages.h"
 #include "Receiver.h"
 #include "Sender.h"
+
+#include "GlobalEnable.h"
+#include "Coil.h"
+#include "MetaData.h"
+#include <vector>
 namespace BMW
 {
 
@@ -15,6 +20,12 @@ namespace BMW
 		// How Python Communicates with us
 		Receiver<BMWMsg> incoming_;        // we receve msgs with this
 		Sender<BMWMsg>   incoming_sender_; // Python sends us msgs with this
+		
+
+		// Global BMOD Enable / Disable
+		MasterSwitch enable_switch_;
+		std::vector<Coil> coils_;
+		MetaData const& meta_ = MetaData::Instance();
 
 		// Worker thread
 		InterruptThread worker_;
@@ -31,6 +42,9 @@ namespace BMW
 		Receiver<BMWMsg>* GetOutgoing();
 		Sender<BMWMsg>*   GetIncoming();
 		void CleanUp();
+
+	    Coil* GetListofCoils(std::size_t& size);
+
 	};
 };
 
