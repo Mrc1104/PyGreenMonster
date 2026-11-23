@@ -5,6 +5,7 @@
 #include "Frequency.h"
 #include "Waveforms.h"
 #include "GlobalEnable.h"
+#include "BMWMessages.h"
 #include <string>
 #include <iostream>
 #include <thread>
@@ -68,7 +69,7 @@ int main(int argc, char** argv)
 
 
 	print_section_header("Check Coil Status");
-	State state(coil);
+	State state(nullptr, coil, Sender<BMWMsg>());
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
 	std::cout << "Coil Conn Status = " << state.GetConnStatus() << '\n';
 	std::cout << "Coil Status = "      << stringify(state.GetStatus()) << '\n';

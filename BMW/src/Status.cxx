@@ -1,6 +1,7 @@
 #include "Status.h"
 #include <string_view>
 #include <string>
+#include "Coil.h"
 #include "QwEpicHandler.h"
 
 using namespace BMW;
@@ -30,25 +31,35 @@ std::string BMW::stringify(Status status)
 	return str;
 }
 
-State::State(std::string_view pv)
+State::State(Coil* coil)
+: parent_{coil}
+, channel_{nullptr}
+, sender_{nullptr}
+, status_{static_cast<int>(Status::Off)} {}
+
+
+State::State(Coil* coil, std::string_view pv, Sender<BMWMsg> sender) : State(coil)
 {
-	Attach(pv);
+	Attach(pv, sender);
 }
 
 State::~State()
 {
 	if(channel_) channel_->StopMonitoring(this);
+	parent_  = nullptr;
 	channel_ = nullptr;
 }
 
 State::State(State const& other)
-: channel_(other.channel_)
+: parent_(other.parent_)
+, channel_(other.channel_)
+, sender_(other.sender_)
 {
 	if(channel_) channel_->StartMonitoring(this);
 	status_.Store(other.status_.Load());
 }
 
-void State::Attach(std::string_view pv)
+void State::Attach(std::string_view pv, Sender<BMWMsg> sender)
 {
 	if(channel_) channel_->StopMonitoring(this);
 	std::string suffix{};
@@ -58,10 +69,16 @@ void State::Attach(std::string_view pv)
 	std::string null_term_string = std::string(pv) + suffix;
 	channel_ = EpicHandler::Instance().ConnectChannel(null_term_string.c_str());
 	channel_->StartMonitoring(this);
+	sender_ = sender;
 }
 
 
 Status State::GetStatus() const { return convertToStatus(status_.Load()); }
 bool State::GetConnStatus() const { return channel_->isConnected(); }
-void State::Update(int const& data) { status_.Store(data); }
+void State::Update(int const& data)
+{
+	status_.Store(data);
+ 	sender_.send(CreateBMWMessage(nullptr, Request, Freq, CreateMessage(5)));
+	
+}
 

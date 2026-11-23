@@ -2,11 +2,12 @@
 
 using namespace BMW;
 
-Coil::Coil(Meta const& meta)
+Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
 : meta_(meta)
+, sender_(sender)
 {
 	auto pv = meta_.GetPV();
-	state_.Attach(pv);
+	state_.Attach(pv, sender_);
 	wave_.Attach(pv);
 	ampl_.Attach(pv);
 	cycles_.Attach(pv);
@@ -17,8 +18,10 @@ Coil::Coil(Meta const& meta)
 		wave_.Set( WaveformType::Sine );
 	}
 }
-// For placement new
-Coil::~Coil() = default;
+Coil::~Coil() 
+{
+	std::cout << "~Coil Called\n";
+}
 
 bool Coil::isEnergyModulator() const
 {

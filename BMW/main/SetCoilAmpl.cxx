@@ -5,6 +5,7 @@
 #include "Frequency.h"
 #include "Waveforms.h"
 #include "GlobalEnable.h"
+#include "BMWMessages.h"
 #include <string>
 #include <iostream>
 #include <thread>
@@ -45,7 +46,7 @@ void print_section_header(const char* text)
   printf("############################################################\n");
 }
 
-Ampl GetAmplitude(int wave = 0) {
+Amplitude GetAmplitude(int wave = 0) {
 	if(wave == 0) return SineAmplitude();
 	if(wave == 1) return RampAmplitude();
 	else return RFVernierAmplitude();
@@ -76,7 +77,7 @@ int main(int argc, char** argv)
 
 
 	print_section_header("Check Coil Status");
-	State state(coil);
+	State state(nullptr, coil, Sender<BMWMsg>());
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
 	std::cout << "Coil Conn Status = " << state.GetConnStatus() << '\n';
 	std::cout << "Coil Status = "      << stringify(state.GetStatus()) << '\n';

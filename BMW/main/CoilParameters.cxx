@@ -4,6 +4,7 @@
 #include "Amplitude.h"
 #include "Frequency.h"
 #include "Waveforms.h"
+#include "BMWMessages.h"
 #include "GlobalEnable.h"
 #include <string>
 #include <iostream>
@@ -19,7 +20,7 @@ int main()
 		coil = data.GetPV();
 	}
 
-	State state(coil);
+	State state(nullptr, coil, Sender<BMWMsg>());
 	std::this_thread::sleep_for(std::chrono::milliseconds(100));
 	std::cout << "Coil Conn Status = " << state.GetConnStatus() << '\n';
 	std::cout << "Coil Status = "      << stringify(state.GetStatus()) << '\n';

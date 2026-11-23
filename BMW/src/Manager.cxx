@@ -10,9 +10,8 @@ Manager::Manager()
 , incoming_sender_(incoming_)
 , enable_switch_{}
 {
-
 	for([[maybe_unused]] auto& data : meta_.GetHallA()) {
-		coils_.emplace_back( Coil(data) );
+		coils_.emplace_back( data , sender_);
 	}
 
 	worker_  = InterruptThread([this]{

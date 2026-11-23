@@ -6,23 +6,25 @@
 #include "Frequency.h"
 #include "Amplitude.h"
 #include "TriggerState.h"
-
+#include "Sender.h"
+#include "BMWMessages.h"
 
 namespace BMW
 {
 	class Coil
 	{
-		State state_{};
+		State state_{this};
 		Waveform wave_{};
-		Ampl ampl_{};
+		Amplitude ampl_{};
 		Cycles cycles_{};
 		Frequency freq_{};
 		TriggerState trig_{};
+		Sender<BMWMsg> sender_;
 		Meta const& meta_;
 
 		bool isEnergyModulator() const;
 	public:
-		Coil(Meta const& meta);
+		Coil(Meta const& meta, Sender<BMWMsg> sender);
 		Coil(Meta&& meta) = delete;
 		Coil(Coil const&) = default;
 		Coil& operator=(Coil const&) = default;
