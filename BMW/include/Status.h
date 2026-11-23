@@ -1,11 +1,10 @@
 #pragma once
-#include "QwEpicChannel.h"
-#include "QwAtomicEpicTypes.h"
-#include "QwObserver.h"
-#include "Sender.h"
-#include "BMWMessages.h"
 #include <string_view>
 #include <string>
+#include "QwAtomicEpicTypes.h"
+#include "Sender.h"
+#include "BMWMessages.h"
+#include "BMWEpics.h"
 enum Status
 {
 	Off = 0,
@@ -22,10 +21,9 @@ namespace BMW
 	Status convertToStatus(int input);
 	std::string stringify(Status status);
 
-	class State : public EPICSObserver<int>
+	class State : public BMWEpics<int>
 	{
 		Coil* parent_{nullptr};
-		EpicChannel* channel_{nullptr};
 		Sender<BMWMsg> sender_{};
 		AtomicEpicsType<int> status_{static_cast<int>(Status::Off)};
 	public:

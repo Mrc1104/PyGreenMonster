@@ -1,0 +1,64 @@
+#pragma once
+#include "QwEpicHandler.h"
+#include "QwEpicChannel.h"
+#include "QwObserver.h"
+#include <string>
+#include <string_view>
+
+namespace BMW
+{
+	std::string AppendPVSuffix(std::string_view pv, std::string_view suffix);
+
+	template<typename T>
+	class BMWEpics : public EPICSObserver<T>
+	{
+		EpicChannel* channel_{nullptr};
+	public:
+		BMWEpics() = default;
+		~BMWEpics();
+		BMWEpics(BMWEpics const& other) noexcept;
+		BMWEpics& operator=(BMWEpics const& other) noexcept;
+		BMWEpics(BMWEpics&&) = delete;
+		BMWEpics& operator=(BMWEpics&&) = delete;
+
+		virtual void Update(T const& data) = 0;
+
+		const EpicChannel* GetChannel() const;
+		void AttachChannel(const char* pv);
+	};
+
+	template<typename T>
+	BMWEpics<T>::~BMWEpics()
+	{
+		if(channel_) channel_->StopMonitoring(this);
+		channel_ = nullptr;
+	}
+
+	template<typename T>
+	BMWEpics<T>::BMWEpics(BMWEpics const& other) noexcept
+	: channel_(other.channel_)
+	{
+		channel_->StartMonitoring(this);	
+	}
+	template<typename T>
+	BMWEpics<T>& BMWEpics<T>::operator=(BMWEpics const& other) noexcept
+	{
+		if(this == &other) return *this;
+		if(channel_) channel_->StopMonitoring(this);
+
+		channel_ = other.channel_;
+		if(channel_) channel_->StartMonitoring(this);
+	}
+
+	template<typename T>
+	const EpicChannel* BMWEpics<T>::GetChannel() const { return channel_; }
+
+	template<typename T>
+	void BMWEpics<T>::AttachChannel(const char* pv)
+	{
+		if(channel_) channel_->StopMonitoring(this);
+		channel_ = EpicHandler::Instance().ConnectChannel(pv);
+		channel_->StartMonitoring(this);
+	}
+
+};

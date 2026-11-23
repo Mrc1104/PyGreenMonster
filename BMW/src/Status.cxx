@@ -32,8 +32,8 @@ std::string BMW::stringify(Status status)
 }
 
 State::State(Coil* coil)
-: parent_{coil}
-, channel_{nullptr}
+: BMWEpics()
+, parent_{coil}
 , sender_{nullptr}
 , status_{static_cast<int>(Status::Off)} {}
 
@@ -45,36 +45,26 @@ State::State(Coil* coil, std::string_view pv, Sender<BMWMsg> sender) : State(coi
 
 State::~State()
 {
-	if(channel_) channel_->StopMonitoring(this);
 	parent_  = nullptr;
-	channel_ = nullptr;
 }
 
 State::State(State const& other)
-: parent_(other.parent_)
-, channel_(other.channel_)
+: BMWEpics(other)
+, parent_(other.parent_)
 , sender_(other.sender_)
 {
-	if(channel_) channel_->StartMonitoring(this);
 	status_.Store(other.status_.Load());
 }
 
 void State::Attach(std::string_view pv, Sender<BMWMsg> sender)
 {
-	if(channel_) channel_->StopMonitoring(this);
-	std::string suffix{};
-	if(pv.find(EPIC_PV_SUFFIX) == std::string_view::npos) {
-		suffix = std::string(EPIC_PV_SUFFIX);
-	}
-	std::string null_term_string = std::string(pv) + suffix;
-	channel_ = EpicHandler::Instance().ConnectChannel(null_term_string.c_str());
-	channel_->StartMonitoring(this);
+	AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 	sender_ = sender;
 }
 
 
 Status State::GetStatus() const { return convertToStatus(status_.Load()); }
-bool State::GetConnStatus() const { return channel_->isConnected(); }
+bool State::GetConnStatus() const { return GetChannel()->isConnected(); }
 void State::Update(int const& data)
 {
 	status_.Store(data);
