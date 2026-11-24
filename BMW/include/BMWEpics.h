@@ -23,7 +23,7 @@ namespace BMW
 
 		virtual void Update(T const& data) = 0;
 
-		const EpicChannel* GetChannel() const;
+		EpicChannel* GetChannel() const;
 		void AttachChannel(const char* pv);
 	};
 
@@ -51,7 +51,7 @@ namespace BMW
 	}
 
 	template<typename T>
-	const EpicChannel* BMWEpics<T>::GetChannel() const { return channel_; }
+	EpicChannel* BMWEpics<T>::GetChannel() const { return channel_; }
 
 	template<typename T>
 	void BMWEpics<T>::AttachChannel(const char* pv)
