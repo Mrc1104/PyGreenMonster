@@ -38,6 +38,7 @@ class CoilType(IntEnum):
 class BMWMsgType(IntEnum):
     REQUEST = 0
     COMMAND = 1
+    UPDATE  = 2
 class BMWSubSys(IntEnum):
     Freq = 0
     Ampl = 1

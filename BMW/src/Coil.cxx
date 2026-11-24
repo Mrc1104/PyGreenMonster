@@ -4,6 +4,7 @@ using namespace BMW;
 
 Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
 : state_(this, sender)
+, wave_(this, sender)
 , meta_(meta)
 , sender_(sender)
 {
@@ -67,4 +68,3 @@ const char* Coil::GetName() const { return meta_.name_.Get(); }
 int Coil::GetID()           const { return meta_.id_.Get();   }
 Modtype Coil::GetModType()  const { return meta_.mod_;  }
 Status Coil::GetStatus()    const { return state_.GetStatus();}
-

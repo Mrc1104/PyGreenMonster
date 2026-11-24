@@ -2,6 +2,9 @@
 #include <string_view>
 #include "QwEpicHandler.h"
 #include "QwEpicChannel.h"
+#include "Sender.h"
+#include "BMWMessages.h"
+#include "BMWEpics.h"
 
 enum WaveformType
 {
@@ -11,6 +14,8 @@ enum WaveformType
 
 namespace BMW
 {
+	class Coil;
+
 	template<WaveformType WaveType>
 	struct WaveformTypeTraits;
 
@@ -30,14 +35,17 @@ namespace BMW
 	};
 	
 	template<WaveformType Type>
-	class ConcreteWaveform
+	class ConcreteWaveform : public BMWEpics<int>
 	{
-		EpicChannel* channel_{nullptr};
+		Coil* parent_;
+		Sender<BMWMsg> sender_;
+		AtomicEpicsType<int> status_;
 	public:
-		ConcreteWaveform() = default;
-		ConcreteWaveform(ConcreteWaveform const&) = default;
-		ConcreteWaveform& operator=(ConcreteWaveform const&) = default;
-		ConcreteWaveform(std::string_view pv);
+		ConcreteWaveform(Coil* coil, Sender<BMWMsg>);
+		ConcreteWaveform(ConcreteWaveform const&);
+	
+		void Update(int const& data) override;
+
 		void Attach(std::string_view pv);
 		bool Enable();
 		bool Disable();
@@ -53,8 +61,7 @@ namespace BMW
 		waveType<WaveformType::Ramp> ramp_;
 		WaveformType active_;
 	public:
-		Waveform() = default;
-		Waveform(std::string_view pv);
+		Waveform(Coil* coil, Sender<BMWMsg>);
 		void Attach(std::string_view pv);
 		void Set(WaveformType input);
 		bool SetAndBroadcast(WaveformType input);
@@ -64,30 +71,35 @@ namespace BMW
 
 
 	template<WaveformType Type>
-	ConcreteWaveform<Type>::ConcreteWaveform(std::string_view pv)
-	{
-		Attach(pv);	
-	}
+	ConcreteWaveform<Type>::ConcreteWaveform(Coil* coil, Sender<BMWMsg> sender)
+	: BMWEpics()
+	, parent_(coil)
+	, sender_(sender)
+	{}
+
 	template<WaveformType Type>
 	void ConcreteWaveform<Type>::Attach(std::string_view pv)
 	{
 		auto constexpr EPIC_PV_SUFFIX = WaveformTypeTraits<Type>::EPIC_PV_SUFFIX;
-		std::string suffix{};
-		if(pv.find(EPIC_PV_SUFFIX) == std::string_view::npos) {
-			suffix = std::string(EPIC_PV_SUFFIX);
-		}
-		std::string null_term_string = std::string(pv) + suffix;
-		channel_ = EpicHandler::Instance().ConnectChannel(null_term_string.c_str());
+		AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 	}
+
+	template<WaveformType Type>
+	void ConcreteWaveform<Type>::Update(int const& data)
+	{
+		status_.Store(data);
+		sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Stat, CreateMessage(data)));
+	}
+
 
 	template<WaveformType Type>
 	bool ConcreteWaveform<Type>::Enable()
 	{
-		if(!channel_) {
+		if(!GetChannel()) {
 			return false;
 		}
 		auto constexpr ENABLE = WaveformTypeTraits<Type>::ENABLE;
-		auto fut = channel_->PutAsync(ENABLE);
+		auto fut = GetChannel()->PutAsync(ENABLE);
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
@@ -101,11 +113,11 @@ namespace BMW
 	template<WaveformType Type>
 	bool ConcreteWaveform<Type>::Disable()
 	{
-		if(!channel_) {
+		if(!GetChannel()) {
 			return false;
 		}
 		auto constexpr DISABLE = WaveformTypeTraits<Type>::DISABLE;
-		auto fut = channel_->PutAsync(DISABLE);
+		auto fut = GetChannel()->PutAsync(DISABLE);
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
@@ -120,4 +132,13 @@ namespace BMW
 	{
 		return (input == Type) ? Enable() : Disable();
 	}
+
+
+	template<WaveformType Type>
+	ConcreteWaveform<Type>::ConcreteWaveform(ConcreteWaveform const& other)
+	: BMWEpics(other)
+	, parent_(other.parent_)
+	, sender_(other.sender_)
+	{ }
+
 };

@@ -1,10 +1,8 @@
 #include "Waveforms.h"
 using namespace BMW;
-Waveform::Waveform(std::string_view pv)
-: Waveform()
-{
-	Attach(pv);
-}
+Waveform::Waveform(Coil* coil, Sender<BMWMsg> sender)
+: sine_(coil, sender)
+, ramp_(coil, sender) {}
 
 void Waveform::Attach(std::string_view pv)
 {

@@ -14,7 +14,7 @@ namespace BMW
 	class Coil
 	{
 		State state_;
-		Waveform wave_{};
+		Waveform wave_;
 		Amplitude ampl_{};
 		Cycles cycles_{};
 		Frequency freq_{};
