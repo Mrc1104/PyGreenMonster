@@ -38,7 +38,7 @@ namespace BMW
 	BMWEpics<T>::BMWEpics(BMWEpics const& other) noexcept
 	: channel_(other.channel_)
 	{
-		channel_->StartMonitoring(this);	
+		if(channel_) channel_->StartMonitoring(this);	
 	}
 	template<typename T>
 	BMWEpics<T>& BMWEpics<T>::operator=(BMWEpics const& other) noexcept
