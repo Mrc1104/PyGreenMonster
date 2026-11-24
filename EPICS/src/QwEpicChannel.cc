@@ -14,11 +14,11 @@ void EpicChannel::connection_callback(connection_handler_args arg) noexcept {
         auto* instance = static_cast<EpicChannel*>(private_data);
         instance->is_conn.store(arg.op == CA_OP_CONN_UP);
 		if( connected ) {
-			instance->th_map.ForEach([](::chtype key, AsyncContextBase* ctx) {
+			instance->th_map.ForEach([]([[maybe_unused]] ::chtype key, AsyncContextBase* ctx) {
 				if(ctx) ctx->Start();
 			});
 		} else {
-			instance->th_map.ForEach([](::chtype key, AsyncContextBase* ctx) {
+			instance->th_map.ForEach([]([[maybe_unused]] ::chtype key, AsyncContextBase* ctx) {
 				if(ctx) ctx->Stop();
 			});
 		}
@@ -28,7 +28,7 @@ void EpicChannel::connection_callback(connection_handler_args arg) noexcept {
 void EpicChannel::monitor_callback(event_handler_args arg) noexcept
 {
 	if( arg.status == ECA_NORMAL && arg.dbr != nullptr ) {
-		auto const* data = static_cast<dbr_time_string const*>( arg.dbr );
+		[[maybe_unused]] auto const* data = static_cast<dbr_time_string const*>( arg.dbr );
 	}
 }
 

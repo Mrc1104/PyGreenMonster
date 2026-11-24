@@ -171,7 +171,7 @@ private:
 	class AsyncContextBase {
 	public:
 		virtual ~AsyncContextBase() = default;
-		virtual void Fulfill(int status, chtype dbr_type, const void* dbr_ptr) = 0;
+		virtual void Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr) = 0;
 		//@brief Interface needed for PublisherContext
 		virtual void Start(){};
 		virtual void Stop(){};
@@ -186,7 +186,7 @@ private:
 	{
 		std::promise<T> promise;
 	public:
-		void Fulfill(int status, chtype dbr_type, const void* dbr_ptr) override;
+		void Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr) override;
 		void SetException(std::exception_ptr except);
 		std::future<T> GetFuture();
 	};
@@ -203,7 +203,7 @@ private:
 	public:
 		template<typename ...Args>
 		PutRequestContext(Args&&... args);
-		void Fulfill(int status, chtype dbr_type, const void* dbr_ptr) override;
+		void Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr) override;
 		void SetException(std::exception_ptr except);
 		std::future<void> GetFuture();
 		void const* GetValuePtr() const noexcept;
@@ -234,7 +234,7 @@ private:
 		PublisherContext(PublisherContext&& other) = delete;
 		PublisherContext& operator=(PublisherContext&& other) = delete;
 		// Loops over all of the Subscribed values and updates them
-		void Fulfill(int status, ::chtype dbr_type, const void* dbr_ptr) override;
+		void Fulfill(int status, [[maybe_unused]] ::chtype dbr_type, [[maybe_unused]] const void* dbr_ptr) override;
 		// No Op if already monitoring
 		void Start() override;
 		void Stop() override;
@@ -326,7 +326,7 @@ template<typename T>
 void EpicChannel::GetRequestContext<T>::SetException(std::exception_ptr except) { promise.set_exception(except); }
 
 template<typename T>
-void EpicChannel::GetRequestContext<T>::Fulfill(int status, chtype dbr_type, const void* dbr_ptr)
+void EpicChannel::GetRequestContext<T>::Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr)
 {
 	using Traits = EpicsTypeTraits<T>;
 	using epics_type = typename Traits::epics_type;
@@ -362,7 +362,7 @@ void const* EpicChannel::PutRequestContext<T>::GetValuePtr() const noexcept
 	return EpicsTypeTraits<T>::get_ptr(data);
 }
 template<typename T>
-void EpicChannel::PutRequestContext<T>::Fulfill(int status, chtype dbr_type, const void* dbr_ptr)
+void EpicChannel::PutRequestContext<T>::Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr)
 {
 	try {
 		if(status != ECA_NORMAL) {
@@ -419,7 +419,7 @@ EpicChannel::PublisherContext<T>::~PublisherContext()
 }
 
 template <typename T>
-void EpicChannel::PublisherContext<T>::Fulfill(int status, chtype dbr_type, const void* dbr_ptr)
+void EpicChannel::PublisherContext<T>::Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr)
 {
 	if(status == ECA_NORMAL && dbr_ptr ) {
 		T const* data = static_cast<T const*>( dbr_ptr );
@@ -434,7 +434,7 @@ void EpicChannel::PublisherContext<T>::Start()
 	if(!fChannel->is_conn.load()) { return; }
 	std::lock_guard<std::mutex> lk(ctx_mut);
 	if(monitor_id != nullptr) { return; }
-	monitor_id = fChannel->StartMonitoring(EpicsTypeTraits<T>::dbr_type, monitor_value_callback<T>, this);
+	monitor_id = fChannel->StartMonitoring(dbr_type, monitor_value_callback<T>, this);
 }
 
 template <typename T>
