@@ -26,7 +26,8 @@ int main()
 	std::cout << "Coil Conn Status = " << state.GetConnStatus() << '\n';
 	std::cout << "Coil Status = "      << stringify(state.GetStatus()) << '\n';
 
-	Cycles cycle(coil);
+	Cycles cycle(nullptr, Sender<BMWMsg>());
+	cycle.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(100));
 	std::cout << "\nTrying to Set NCycles\n";
 	std::cout << "=================================\n";

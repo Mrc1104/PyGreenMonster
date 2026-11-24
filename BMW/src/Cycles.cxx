@@ -4,35 +4,37 @@
 using namespace BMW;
 
 
-Cycles::Cycles(int input)
-: cycles_(input) { }
-Cycles::Cycles(std::string_view pv, int input)
-: Cycles(input)
+Cycles::Cycles(Coil* coil, Sender<BMWMsg> sender)
+: BMWEpics()
+, parent_{coil}
+, sender_{sender}
+, cycles_{lower_bound_} {}
+
+
+Cycles::Cycles(Cycles const& other)
+: BMWEpics(other)
+, parent_(other.parent_)
+, sender_(other.sender_)
 {
-	Attach(pv);
+	cycles_.Store(other.cycles_.Load());
 }
 
 void Cycles::Attach(std::string_view pv)
 {
-	std::string suffix{};
-	if(pv.find(EPIC_PV_SUFFIX) == std::string_view::npos) {
-		suffix = std::string(EPIC_PV_SUFFIX);
-	}
-	std::string null_term_string = std::string(pv) + suffix;
-	channel_ = EpicHandler::Instance().ConnectChannel(null_term_string.c_str());
+	AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 }
 
 void Cycles::Set(int input)
 {
-	cycles_ = std::clamp(input, lower_bound_, upper_bound_);
+	cycles_.Store( std::clamp(input, lower_bound_, upper_bound_) );
 }
 
 bool Cycles::Broadcast()
 {
-	if(!channel_) {
+	if(!GetChannel()) {
 		return false;
 	}
-	auto fut = channel_->PutAsync(cycles_);
+	auto fut = GetChannel()->PutAsync(Get());
 	try {
 		fut.get();
 	} catch(std::runtime_error const& e) {
@@ -49,16 +51,23 @@ bool Cycles::SetAndBroadcast(int input)
 	return Broadcast();
 }
 
-int Cycles::Get() const { return cycles_; }
+int Cycles::Get() const { return cycles_.Load(); }
 
 std::optional<int> Cycles::GetRemote() const
 {
-	if(!channel_) return std::nullopt;
+	if(!GetChannel()) return std::nullopt;
 	try {
-		auto fut = channel_->GetAsync<int>();
+		auto fut = GetChannel()->GetAsync<int>();
 		return std::optional<int>{fut.get()};
 	} catch(std::runtime_error const& e) {
 		std::cerr << "Error Setting Cycles: " << e.what() << '\n';
 		return std::nullopt;
 	}
 }
+
+void Cycles::Update(int const& data)
+{
+	cycles_.Store(data);
+ 	sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Cycl, CreateMessage(data)));
+}
+
