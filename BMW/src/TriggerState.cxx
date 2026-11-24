@@ -1,11 +1,19 @@
 #include "TriggerState.h"
 
 using namespace BMW;
-TriggerState::TriggerState(std::string_view pv)
-: TriggerState()
-{
-	Attach(pv);
-}
+TriggerState::TriggerState(Coil* coil, Sender<BMWMsg> sender)
+: enable_(coil , sender)
+, disable_(coil, sender)
+, active_(TrigState::BMWDisable)
+{}
+
+
+TriggerState::TriggerState(TriggerState const& other)
+: enable_(other.enable_)
+, disable_(other.disable_)
+, active_(other.active_)
+{ }
+
 
 void TriggerState::Attach(std::string_view pv)
 {

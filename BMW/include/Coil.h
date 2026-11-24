@@ -13,14 +13,14 @@ namespace BMW
 {
 	class Coil
 	{
+		Meta const& meta_;
+		Sender<BMWMsg> sender_;
 		State state_;
 		Waveform wave_;
 		Amplitude ampl_;
 		Cycles cycles_;
 		Frequency freq_;
-		TriggerState trig_{};
-		Sender<BMWMsg> sender_;
-		Meta const& meta_;
+		TriggerState trig_;
 
 		bool isEnergyModulator() const;
 	public:

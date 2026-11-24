@@ -84,7 +84,8 @@ int main(int argc, char** argv)
 
 
 	print_section_header("Enabling Trigger");
-	TriggerState trig(coil);
+	TriggerState trig(nullptr, Sender<BMWMsg>());
+	trig.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
 	if(trig.SetAndBroadcast(TrigState::BMWEnable)) {
 		std::cout << "Enabling Trigger succeeded\n";

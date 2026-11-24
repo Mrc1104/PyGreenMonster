@@ -1,16 +1,19 @@
 #pragma once
 #include <string_view>
 #include <iostream>
-#include "QwEpicChannel.h"
-#include "QwEpicHandler.h"
 
+#include "Sender.h"
+#include "BMWMessages.h"
+#include "BMWEpics.h"
 enum TrigState
 {
-	BMWEnable = 0,
-	BMWDisable
+	BMWEnable  = 0,
+	BMWDisable = 1
 };
 namespace BMW
 {
+	class Coil;
+
 	template<TrigState State>
 	struct TrigStateTraits;
 
@@ -29,20 +32,23 @@ namespace BMW
 		static constexpr int DISABLE = 0;
 	};
 	template<TrigState State>
-	class ConcreteTrigState
+	class ConcreteTrigState : public BMWEpics<int>
 	{
-		EpicChannel* channel_{nullptr};
+		Coil* parent_;
+		Sender<BMWMsg> sender_;
+		AtomicEpicsType<int> value_;
 	public:
-		ConcreteTrigState() = default;
-		ConcreteTrigState(ConcreteTrigState const&) = default;
-		ConcreteTrigState& operator=(ConcreteTrigState const&) = default;
-		ConcreteTrigState(std::string_view pv);
+		ConcreteTrigState(Coil* coil, Sender<BMWMsg>);
+		ConcreteTrigState(ConcreteTrigState const&);
+
 		void Attach(std::string_view pv);
 		bool Enable();
 		bool Disable();
 		// if input == State, enable
 		// else, disable
 		bool Toggle(TrigState input);
+
+		void Update(int const& data) override;
 	};
 
 
@@ -53,8 +59,9 @@ namespace BMW
 		state<TrigState::BMWDisable> disable_;
 		TrigState active_;
 	public:
-		TriggerState() = default;
-		TriggerState(std::string_view pv);
+		TriggerState(Coil* coil, Sender<BMWMsg>);
+		TriggerState(TriggerState const& other);
+
 		void Attach(std::string_view pv);
 		void Set(TrigState input);
 		bool SetAndBroadcast(TrigState input);
@@ -64,30 +71,37 @@ namespace BMW
 
 
 	template<TrigState State>
-	ConcreteTrigState<State>::ConcreteTrigState(std::string_view pv)
+	ConcreteTrigState<State>::ConcreteTrigState(Coil* coil, Sender<BMWMsg> sender)
+	: BMWEpics()
+	, parent_(coil)
+	, sender_(sender)
+    , value_(TrigStateTraits<State>::DISABLE)
+	{}
+
+	template<TrigState State>
+	ConcreteTrigState<State>::ConcreteTrigState(ConcreteTrigState const& other)
+	: BMWEpics(other)
+	, parent_(other.parent_)
+	, sender_(other.sender_)
 	{
-		Attach(pv);	
+		value_.Store( other.value_.Load() );
 	}
+
 	template<TrigState State>
 	void ConcreteTrigState<State>::Attach(std::string_view pv)
 	{
 		auto constexpr EPIC_PV_SUFFIX = TrigStateTraits<State>::EPIC_PV_SUFFIX;
-		std::string suffix{};
-		if(pv.find(EPIC_PV_SUFFIX) == std::string_view::npos) {
-			suffix = std::string(EPIC_PV_SUFFIX);
-		}
-		std::string null_term_string = std::string(pv) + suffix;
-		channel_ = EpicHandler::Instance().ConnectChannel(null_term_string.c_str());
+		AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 	}
 
 	template<TrigState State>
 	bool ConcreteTrigState<State>::Enable()
 	{
-		if(!channel_) {
+		if(!GetChannel()) {
 			return false;
 		}
 		auto constexpr ENABLE = TrigStateTraits<State>::ENABLE;
-		auto fut = channel_->PutAsync(ENABLE);
+		auto fut = GetChannel()->PutAsync(ENABLE);
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
@@ -101,11 +115,11 @@ namespace BMW
 	template<TrigState State>
 	bool ConcreteTrigState<State>::Disable()
 	{
-		if(!channel_) {
+		if(!GetChannel()) {
 			return false;
 		}
 		auto constexpr DISABLE = TrigStateTraits<State>::DISABLE;
-		auto fut = channel_->PutAsync(DISABLE);
+		auto fut = GetChannel()->PutAsync(DISABLE);
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
@@ -119,6 +133,13 @@ namespace BMW
 	bool ConcreteTrigState<State>::Toggle(TrigState input)
 	{
 		return (input == State) ? Enable() : Disable();
+	}
+
+	template<TrigState State>
+	void ConcreteTrigState<State>::Update(int const& data)
+	{
+		value_.Store(data);
+		sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Trig, CreateMessage(data)));
 	}
 
 };

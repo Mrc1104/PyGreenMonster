@@ -3,13 +3,14 @@
 using namespace BMW;
 
 Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
-: state_(this , sender)
+: meta_(meta)
+, sender_(sender)
+, state_(this , sender)
 , wave_(this  , sender)
 , ampl_(this  , sender)
 , cycles_(this, sender)
 , freq_(this  , sender)
-, meta_(meta)
-, sender_(sender)
+, trig_(this  , sender)
 {
 	auto pv = meta_.GetPV();
 	state_.Attach(pv);
