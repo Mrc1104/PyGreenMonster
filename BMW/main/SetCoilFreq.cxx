@@ -77,7 +77,8 @@ int main(int argc, char** argv)
 
 
 	print_section_header("Modify Coil Cycles");
-	Frequency freq(coil);
+	Frequency freq(nullptr, Sender<BMWMsg>());
+	freq.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
 	auto curr_value = freq.GetRemote().value_or(-1);
 	std::cout << "Current Value = " <<  curr_value << '\n';

@@ -3,8 +3,14 @@
 #include "QwEpicChannel.h"
 #include <string_view>
 #include <optional>
+
+#include "Sender.h"
+#include "BMWMessages.h"
+#include "BMWEpics.h"
+
 namespace BMW {
-	class Frequency
+	class Coil;
+	class Frequency : public BMWEpics<int>
 	{
 	public:
 		// Can the frequency be floating-point?
@@ -13,16 +19,21 @@ namespace BMW {
 		static constexpr dataType lower_bound_{10};
 		static constexpr dataType upper_bound_{250};
 		static constexpr std::string_view EPIC_PV_SUFFIX{":FREQUENCY"};
-		explicit Frequency(dataType input = lower_bound_);
-		Frequency(std::string_view pv, dataType input = lower_bound_);
+
+		Frequency(Coil* coil, Sender<BMWMsg>);
+		Frequency(Frequency const& other);
+
 		void Attach(std::string_view pv);
 		void Set(dataType input);
 		bool SetAndBroadcast(dataType input);
 		bool Broadcast();
 		dataType Get() const;
 		std::optional<int> GetRemote() const;
+
+		void Update(int const& data) override;
 	private:
-		dataType value_{lower_bound_}; // Units: [Hz]
-		EpicChannel* channel_{nullptr};
+		Coil* parent_;
+		Sender<BMWMsg> sender_;
+		AtomicEpicsType<dataType> value_; // Units: [Hz]
 	};
 };

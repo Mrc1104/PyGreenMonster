@@ -3,18 +3,23 @@
 #include <algorithm>
 using namespace BMW;
 
+Frequency::Frequency(Coil* coil, Sender<BMWMsg> sender)
+: BMWEpics()
+, parent_{coil}
+, sender_{sender}
+, value_{lower_bound_}
+{ }
 
-Frequency::Frequency(dataType input)
-: value_{input} { }
-Frequency::Frequency(std::string_view pv, dataType input )
-: Frequency(input)
+Frequency::Frequency(Frequency const& other)
+: BMWEpics(other)
+, parent_(other.parent_)
+, sender_(other.sender_)
 {
-	Attach(pv);
+	value_.Store( other.value_.Load() );
 }
-
 void Frequency::Set(dataType input) {
 
-	value_ = std::clamp(input, lower_bound_, upper_bound_);
+	value_.Store( std::clamp(input, lower_bound_, upper_bound_) );
 }
 
 bool Frequency::SetAndBroadcast(dataType input)
@@ -24,10 +29,10 @@ bool Frequency::SetAndBroadcast(dataType input)
 }
 bool Frequency::Broadcast()
 {
-	if(!channel_) {
+	if(!GetChannel()) {
 		return false;
 	}
-	auto fut = channel_->PutAsync(value_);
+	auto fut = GetChannel()->PutAsync(Get());
 	try {
 		fut.get();
 	} catch(std::runtime_error const& e) {
@@ -38,23 +43,18 @@ bool Frequency::Broadcast()
 	return true;
 }
 
-Frequency::dataType BMW::Frequency::Get() const { return value_; }
+Frequency::dataType BMW::Frequency::Get() const { return value_.Load(); }
 
 void Frequency::Attach(std::string_view pv)
 {
-	std::string suffix{};
-	if(pv.find(EPIC_PV_SUFFIX) == std::string_view::npos) {
-		suffix = std::string(EPIC_PV_SUFFIX);
-	}
-	std::string null_term_string = std::string(pv) + suffix;
-	channel_ = EpicHandler::Instance().ConnectChannel(null_term_string.c_str());
+	AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 }
 
 std::optional<int> Frequency::GetRemote() const
 {
-	if(!channel_) return std::nullopt;
+	if(!GetChannel()) return std::nullopt;
 	try {
-		auto fut = channel_->GetAsync<int>();
+		auto fut = GetChannel()->GetAsync<int>();
 		return std::optional<int>{fut.get()};
 	} catch(std::runtime_error const& e) {
 		std::cerr << "Error Setting Cycles: " << e.what() << '\n';
@@ -62,3 +62,8 @@ std::optional<int> Frequency::GetRemote() const
 	}
 }
 
+void Frequency::Update(int const& data)
+{
+	value_.Store(data);
+ 	sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Freq, CreateMessage(data)));
+}

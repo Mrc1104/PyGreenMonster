@@ -17,7 +17,7 @@ namespace BMW
 		Waveform wave_;
 		Amplitude ampl_;
 		Cycles cycles_;
-		Frequency freq_{};
+		Frequency freq_;
 		TriggerState trig_{};
 		Sender<BMWMsg> sender_;
 		Meta const& meta_;

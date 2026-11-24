@@ -7,6 +7,7 @@ Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
 , wave_(this  , sender)
 , ampl_(this  , sender)
 , cycles_(this, sender)
+, freq_(this  , sender)
 , meta_(meta)
 , sender_(sender)
 {
