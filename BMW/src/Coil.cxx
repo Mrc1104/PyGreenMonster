@@ -4,7 +4,8 @@ using namespace BMW;
 
 Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
 : state_(this, sender)
-, wave_(this, sender)
+, wave_(this , sender)
+, ampl_(this , sender)
 , meta_(meta)
 , sender_(sender)
 {
@@ -16,7 +17,7 @@ Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
 	freq_.Attach(pv);
 	trig_.Attach(pv);
 	if(isEnergyModulator()) {
-		ampl_ = RFVernierAmplitude();
+		ampl_ = RFVernierAmplitude(this, sender_);
 		wave_.Set( WaveformType::Sine );
 	}
 }
@@ -40,8 +41,8 @@ bool Coil::SetWave(WaveformType const input)
 	// Energy Amp is indifferent to wave type
 	if(!isEnergyModulator() && input != wave_.Get()) {
 		auto amp = ampl_.Get();
-		if(input == WaveformType::Sine) ampl_ = SineAmplitude();
-		else ampl_ = RampAmplitude();
+		if(input == WaveformType::Sine) ampl_ = SineAmplitude(this, sender_);
+		else ampl_ = RampAmplitude(this, sender_);
 		return wave_.SetAndBroadcast(input) and ampl_.SetAndBroadcast(amp);
 	}
 	return wave_.SetAndBroadcast(input);

@@ -48,9 +48,9 @@ void print_section_header(const char* text)
 }
 
 Amplitude GetAmplitude(int wave = 0) {
-	if(wave == 0) return SineAmplitude();
-	if(wave == 1) return RampAmplitude();
-	else return RFVernierAmplitude();
+	if(wave == 0) return SineAmplitude(nullptr, Sender<BMWMsg>());
+	if(wave == 1) return RampAmplitude(nullptr, Sender<BMWMsg>());
+	else return RFVernierAmplitude(nullptr, Sender<BMWMsg>());
 }
 int main(int argc, char** argv)
 {

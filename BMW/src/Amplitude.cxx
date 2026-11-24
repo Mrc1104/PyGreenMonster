@@ -2,16 +2,9 @@
 #include "Waveforms.h"
 using namespace BMW;
 
-Amplitude::Amplitude() : ptr_(std::make_unique<SineAmplitude>()) {}
-Amplitude::Amplitude(dataType input) : Amplitude()
-{
-	Set(input);
-}
-
-Amplitude::Amplitude(std::string_view pv, dataType input) : Amplitude(input)
-{
-	Attach(pv);
-}
+Amplitude::Amplitude(Coil* coil, Sender<BMWMsg> sender)
+: ptr_(std::make_unique<SineAmplitude>(coil, sender)) {}
+		
 Amplitude::Amplitude(Amplitude const& other) : ptr_( other.ptr_ ? other.ptr_->Clone() : nullptr ) {}
 Amplitude& Amplitude::operator=(Amplitude const& other)
 {

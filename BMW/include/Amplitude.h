@@ -2,12 +2,19 @@
 #include "Waveforms.h"
 #include "QwEpicChannel.h"
 #include "QwEpicHandler.h"
+#include "QwAtomicEpicTypes.h"
 #include <string_view>
 #include <iostream>
 #include <optional>
 #include <algorithm>
+#include "Sender.h"
+#include "BMWMessages.h"
+#include "BMWEpics.h"
+
 
 namespace BMW {
+	class Coil;
+
 	class BaseAmplitude
 	{
 	public:
@@ -21,65 +28,74 @@ namespace BMW {
 		virtual bool Broadcast() = 0;
 		virtual bool SetAndBroadcast(dataType input) = 0;
 		virtual std::optional<dataType> GetRemote() const = 0;
-
 	};
 
 	struct RampBounds
 	{
 		// Units [V]
+		static constexpr std::string_view units_ = "V";
 		static constexpr double lower_bound_ = 0.0;
 		static constexpr double upper_bound_ = 1.0;
 	};
 	struct SineBounds
 	{
 		// Units [Amps]
+		static constexpr std::string_view units_ = "A";
 		static constexpr double lower_bound_ = -0.500;
 		static constexpr double upper_bound_ = +0.500;
 	};
 	struct RFVernierBounds
 	{
 		// Units [MeV]
+		static constexpr std::string_view units_ = "MeV";
 		static constexpr double lower_bound_ = -0.178;
 		static constexpr double upper_bound_ = +0.178;
 	};
 
 
 	template<typename Bounds>
-	class WaveAmplitude : public BaseAmplitude
+	class WaveAmplitude : public BaseAmplitude, public BMWEpics<double>
 	{
 	public:
 		using dataType = BaseAmplitude::dataType;
 		static constexpr dataType lower_bound_ = Bounds::lower_bound_;
 		static constexpr dataType upper_bound_ = Bounds::upper_bound_;
-		WaveAmplitude() = default;
+		WaveAmplitude(Coil* coil, Sender<BMWMsg>);
+		WaveAmplitude(WaveAmplitude const& other);
+
 		std::unique_ptr<BaseAmplitude> Clone() const override;
-		explicit WaveAmplitude(dataType input);
-		WaveAmplitude(std::string_view pv, dataType input = lower_bound_);
 		void Attach(std::string_view pv) override;
 		void Set(dataType input) override;
 		bool Broadcast() override;
 		bool SetAndBroadcast(dataType input) override;
 		dataType Get() const override;
 		std::optional<dataType> GetRemote() const override;
+
+		void Update(dataType const& data) override;
+
 	private:
-		dataType value_{Bounds::lower_bound_};
-		EpicChannel* channel_{nullptr};
+		Coil* parent_;
+		Sender<BMWMsg> sender_;
+		AtomicEpicsType<dataType> value_{Bounds::lower_bound_};
 	};
+
 	class Amplitude : public BaseAmplitude
 	{
 		// Look into placement new
 		std::unique_ptr<BaseAmplitude> ptr_;
 	public:
 		using dataType = BaseAmplitude::dataType;
-		Amplitude();
-		Amplitude(dataType input);
-		Amplitude(std::string_view pv, dataType input = dataType{});
-		template<typename T> Amplitude(T&& ampl);
-		std::unique_ptr<BaseAmplitude> Clone() const;
+
+		Amplitude(Coil* coil, Sender<BMWMsg>);
 		Amplitude(Amplitude const& other);
 		Amplitude& operator=(Amplitude const& other);
 		Amplitude(Amplitude && other) noexcept = default;
 		Amplitude& operator=(Amplitude && other) noexcept = default;
+
+		template<typename T> Amplitude(T&& ampl);
+		std::unique_ptr<BaseAmplitude> Clone() const;
+
+
 		void Attach(std::string_view pv) override;
 		void Set(dataType input) override;
 		dataType Get() const override;
@@ -95,41 +111,46 @@ namespace BMW {
 	}
 	
 	template<typename Bounds>
-	WaveAmplitude<Bounds>::WaveAmplitude(dataType input)
-	{
-		Set(input);
-	}
+	WaveAmplitude<Bounds>::WaveAmplitude(Coil* coil, Sender<BMWMsg> sender)
+	: BMWEpics()
+	, parent_{coil}
+	, sender_{sender} {}
+
 	template<typename Bounds>
-	WaveAmplitude<Bounds>::WaveAmplitude(std::string_view pv, dataType input)
+	WaveAmplitude<Bounds>::WaveAmplitude(WaveAmplitude const& other)
+	: BMWEpics(other)
+	, parent_(other.parent_)
+	, sender_(other.sender_)
 	{
-		Set(input);
-		Attach(pv);
+		value_.Store(other.value_.Load());
+	}
+
+	template<typename Bounds>
+	void WaveAmplitude<Bounds>::Update(dataType const& data)
+	{
+		value_.Store(data);
+ 		sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Ampl, CreateMessage(data)));
 	}
 
 	template<typename Bounds>
 	void WaveAmplitude<Bounds>::Attach(std::string_view pv)
 	{
-		std::string suffix{};
-		if(pv.find(EPIC_PV_SUFFIX) == std::string_view::npos) {
-			suffix = std::string(EPIC_PV_SUFFIX);
-		}
-		std::string null_term_string = std::string(pv) + suffix;
-		channel_ = EpicHandler::Instance().ConnectChannel(null_term_string.c_str());
+		AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 	}
 	
 	template<typename Bounds>
 	void WaveAmplitude<Bounds>::Set(dataType input)
 	{
-		value_ = std::clamp(input, Bounds::lower_bound_, Bounds::upper_bound_);
+		value_.Store( std::clamp(input, Bounds::lower_bound_, Bounds::upper_bound_) );
 	}
 	
 	template<typename Bounds>
 	bool WaveAmplitude<Bounds>::Broadcast()
 	{
-		if(!channel_) {
+		if(!GetChannel()) {
 			return false;
 		}
-		auto fut = channel_->PutAsync(value_);
+		auto fut = GetChannel()->PutAsync(value_.Load());
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
@@ -147,14 +168,14 @@ namespace BMW {
 	}
 
 	template<typename Bounds>
-	typename WaveAmplitude<Bounds>::dataType WaveAmplitude<Bounds>::Get() const { return value_; }
+	typename WaveAmplitude<Bounds>::dataType WaveAmplitude<Bounds>::Get() const { return value_.Load(); }
 
 	template<typename Bounds>
 	std::optional<typename WaveAmplitude<Bounds>::dataType> WaveAmplitude<Bounds>::GetRemote() const
 	{
-		if(!channel_) return std::nullopt;
+		if(!GetChannel()) return std::nullopt;
 		try {
-			auto fut = channel_->GetAsync<int>();
+			auto fut = GetChannel()->GetAsync<int>();
 			return std::optional<int>{fut.get()};
 		} catch(std::runtime_error const& e) {
 			std::cerr << "Error Setting Cycles: " << e.what() << '\n';
