@@ -20,7 +20,8 @@ int main()
 		coil = data.GetPV();
 	}
 
-	State state(nullptr, coil, Sender<BMWMsg>());
+	State state(nullptr, Sender<BMWMsg>());
+	state.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(100));
 	std::cout << "Coil Conn Status = " << state.GetConnStatus() << '\n';
 	std::cout << "Coil Status = "      << stringify(state.GetStatus()) << '\n';

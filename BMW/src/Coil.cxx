@@ -3,11 +3,12 @@
 using namespace BMW;
 
 Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
-: meta_(meta)
+: state_(this, sender)
+, meta_(meta)
 , sender_(sender)
 {
 	auto pv = meta_.GetPV();
-	state_.Attach(pv, sender_);
+	state_.Attach(pv);
 	wave_.Attach(pv);
 	ampl_.Attach(pv);
 	cycles_.Attach(pv);
@@ -18,7 +19,7 @@ Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
 		wave_.Set( WaveformType::Sine );
 	}
 }
-Coil::~Coil() 
+Coil::~Coil()
 {
 	std::cout << "~Coil Called\n";
 }

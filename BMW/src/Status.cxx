@@ -31,17 +31,11 @@ std::string BMW::stringify(Status status)
 	return str;
 }
 
-State::State(Coil* coil)
+State::State(Coil* coil, Sender<BMWMsg> sender)
 : BMWEpics()
 , parent_{coil}
-, sender_{nullptr}
+, sender_{sender}
 , status_{static_cast<int>(Status::Off)} {}
-
-
-State::State(Coil* coil, std::string_view pv, Sender<BMWMsg> sender) : State(coil)
-{
-	Attach(pv, sender);
-}
 
 State::~State()
 {
@@ -56,10 +50,9 @@ State::State(State const& other)
 	status_.Store(other.status_.Load());
 }
 
-void State::Attach(std::string_view pv, Sender<BMWMsg> sender)
+void State::Attach(std::string_view pv)
 {
 	AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
-	sender_ = sender;
 }
 
 
@@ -68,7 +61,6 @@ bool State::GetConnStatus() const { return GetChannel()->isConnected(); }
 void State::Update(int const& data)
 {
 	status_.Store(data);
- 	sender_.send(CreateBMWMessage(nullptr, Request, Freq, CreateMessage(5)));
-	
+ 	sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Stat, CreateMessage(data)));
 }
 

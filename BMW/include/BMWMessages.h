@@ -6,7 +6,8 @@ extern "C"
 	enum BMWMsgtype
 	{
 		Request = 0,
-		Command = 1
+		Command = 1,
+		Update  = 2
 	};
 
 	enum BMWMsgSubSys

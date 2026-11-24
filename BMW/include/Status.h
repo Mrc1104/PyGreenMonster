@@ -23,16 +23,15 @@ namespace BMW
 
 	class State : public BMWEpics<int>
 	{
-		Coil* parent_{nullptr};
-		Sender<BMWMsg> sender_{};
-		AtomicEpicsType<int> status_{static_cast<int>(Status::Off)};
+		Coil* parent_;
+		Sender<BMWMsg> sender_;
+		AtomicEpicsType<int> status_;
 	public:
 		static constexpr std::string_view EPIC_PV_SUFFIX{":WAVESTATE"};
-		State(Coil* coil);
-		State(Coil* coil, std::string_view pv, Sender<BMWMsg> sender);
+		State(Coil* coil, Sender<BMWMsg> sender);
 		~State();
 		State(State const& other);
-		void Attach(std::string_view pv, Sender<BMWMsg> sender);
+		void Attach(std::string_view pv);
 		Status GetStatus() const;
 		bool GetConnStatus() const;
 
