@@ -89,9 +89,22 @@ PrintMsg_          = wrap_function(BMWLib, "PrintBMWMsg"           , None       
 class BMWMsgSender(OpaquePointer):
     def __init__(self):
         self._sender = GetSender()
-    def Send(self, msg: BMWMsg):
+    def _Send(self, msg: BMWMsg):
         SendMsg(self._sender, ctypes.byref(msg))
         return
+    def SendRequestMsg(coil : BMWCoils, subsys : bmw.BMWSubSys, val):
+        match val:
+            case int():
+                payload = Msg.CreateIntMsg(val)
+            case float():
+                payload = Msg.CreateDblMsg(val)
+            case str():
+                payload = Msg.CreateStrMsg(val.encode('utf-8'))
+            case bytes():
+                payload = Msg.CreateStrMsg(val)
+            case _:
+                raise TypeError(f"Unsupported payload type for SendRequestMsg: {type(val).__name__}")
+       self._Send(bmw.CreateMsg(coil, bmw.BMWMsgType.Request, subsys, payload)
         
 class BMWMsgReceiver(OpaquePointer):
     def __init__(self):
@@ -103,6 +116,13 @@ class BMWMsgReceiver(OpaquePointer):
         return None
     def PrintMsg(self, msg : BMWMsg):
         PrintMsg_(ctypes.byref(msg))
+
+def SendExampleMsg(self):
+   for coil in self.CoilManager:
+       self.sender.Send(bmw.CreateMsg(coil, bmw.BMWMsgType(0), bmw.BMWSubSys(0), Msg.CreateDblMsg(0.0)))
+        break
+    return
+
 
 
 class BMWCoils:

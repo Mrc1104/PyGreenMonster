@@ -8,17 +8,6 @@ import Bindings.BMW as bmw
 import Bindings.ThQueue as Msg
 
 class Example(BaseTab):
-  def SendExampleMsg(self):
-    for coil in self.CoilManager:
-        self.sender.Send(bmw.CreateMsg(coil, bmw.BMWMsgType(0), bmw.BMWSubSys(0), Msg.CreateDblMsg(0.0)))
-        break
-    return
-  def CheckForMsg(self):
-    while (msg := self.receiver.CheckForMsg()) is not None:
-          print("Message received!")
-          self.receiver.PrintMsg(msg)
-    print("No new messages")
-    self.after(1000, self.CheckForMsg)
   def __init__(self, tab):
     super().__init__(tab)
     ## Tools frame
@@ -37,11 +26,11 @@ class Example(BaseTab):
     self.receiver = bmw.BMWMsgReceiver()
 
     #self.PrintTimer()
-    self.CheckForMsg()
+    #self.CheckForMsg()
 
     apply_frame = tk.Frame(tools_frame, bg=gmc.pewter)
     apply_frame.pack(fill='x')
-    tk.Button(apply_frame, text="Apply", width=10, font=("Arial", 10), command=self.SendExampleMsg).pack(side = "left", fill='x', padx=(5,5), pady=(2,2), expand=True)
+    #tk.Button(apply_frame, text="Apply", width=10, font=("Arial", 10), command=self.SendExampleMsg).pack(side = "left", fill='x', padx=(5,5), pady=(2,2), expand=True)
 
 # Tools and Filters tabs
     notebook = ttk.Notebook(tools_frame)
