@@ -7,7 +7,10 @@ import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
 
 class LabeledEntry:
-    def __init__(self, parent, label, entry_val, rw="normal", options=None):
+    def __init__(self, parent, label, entry_val, enum_cls = None, rw="normal", options=None):
+        self._prev_val = entry_val.get()
+        self.enum_cls  = enum_cls
+
         self._frame = tk.Frame(parent, bg = gmc.pewter)
         self._frame.pack(anchor='w', pady=(5,5), fill='x', expand=True)
 
@@ -32,7 +35,7 @@ class LabeledEntry:
                 self._readback = entry_val
 
             ## User Input validation
-            vcmd = self._get_vcmd(parent, entry_val)
+            vcmd  = self._get_vcmd(parent, entry_val)
             self._entry = tk.Entry(self._frame, width=10, font=("Arial", 10), justify="center", textvariable=entry_val, state=rw, validate="key" if vcmd else "none", validatecommand=vcmd)
             self._entry.pack(side="right", fill='x', expand=True)
 
@@ -41,45 +44,67 @@ class LabeledEntry:
         if isinstance(var, tk.IntVar):
             return (parent.register(self._validate_int), "%P")
         elif isinstance(var, tk.DoubleVar):
-            vcmd = (parent.register(self._validate_float), "%P")
+            return (parent.register(self._validate_double), "%P")
         return None
-    @staticmethod
-    def _validate_int(text : str) -> bool:
+
+    def _validate_int(self, text : str) -> bool:
         if text in ("", "-"):
             return True
         try:
-            int(text)
+            new_val = int(text)
+            self._prev_val = new_val
             return True
         except ValueError:
             return False
-    @staticmethod
-    def _validate_double(text : str) -> bool:
-        if text in ("", "-", ".", "-."):
+
+    def _validate_double(self, text : str) -> bool:
+        if text in ("", ".", "-", "-."):
             return True
         try:
-            float(text)
-            return true
+            new_val = float(text)
+            self._prev_val = new_val
+            return True
         except ValueError:
             return False
 
+    def _EnumConvert(self, val):
+        if self.enum_cls is not None:
+            return self.enum_cls[val].value
+        return val
+
+    def _GetEntryVal(self):
+        try:
+            val = self._var.get()
+        except:
+            val = self._prev_val
+            # Setting the value indirectly
+            # via Tk.IntVar resets the validate to None
+            self._var.set(val)
+            self._entry.config(validate="key")
+        return val
 
     def Get(self):
-        return self._var.get()
+        return self._EnumConvert(self._GetEntryVal())
+
     def Lock(self):
         locked_state = "disable" if self._is_dropdown else "readonly"
         self._entry.config(state=locked_state)
+
     def Unlock(self):
         if not self.modifiable:
             return
         self._entry.config(state="normal")
+
     def SetReadback(self, val):
         if self._readback is not None:
-            self._readback.set(val)
+            self._readback.set(self._EnumConvert(val))
 
 
 class CoilFields:
 
-    def __init__(self, parent, coil: bmw.BMWCoils, width=20, row=0, col=0):
+    def __init__(self, parent, coil: bmw.BMWCoils, sender: BMWMsgSender,width=20, row=0, col=0):
+        self.coil   = coil
+        self.sender = sender
         self.frame = tk.Frame(parent, bg = gmc.pewter)
         self.frame.grid(row=row, column=col, padx=5, pady=5, sticky="nsew")
 
@@ -93,19 +118,17 @@ class CoilFields:
         entry_frame.pack(fill='x')
 
         fields_list = [
-                (bmw.BMWSubSys.Freq, "Freq [Hz]", "10"  , "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.Ampl, "Ampl [A] ", "0.25", "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.Cycl, "Cycles   ", "100" , "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.Wave, "Status   ", bmw.CoilStatus.OFF.name   , "readonly", None, tk.StringVar),
-                (bmw.BMWSubSys.Stat, "Waveform ", bmw.WaveformType.Sine.name, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
+                (bmw.BMWSubSys.Freq, "Freq [Hz]", "10"  , None, "normal", None, tk.IntVar),
+                (bmw.BMWSubSys.Ampl, "Ampl [A] ", "0.25", None, "normal", None, tk.DoubleVar),
+                (bmw.BMWSubSys.Cycl, "Cycles   ", "100" , None, "normal", None, tk.IntVar),
+                (bmw.BMWSubSys.Wave, "Status   ", bmw.CoilStatus.OFF.name   , bmw.CoilStatus, "readonly", None, tk.StringVar),
+                (bmw.BMWSubSys.Stat, "Waveform ", bmw.WaveformType.Sine.name, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
         ]
-        self.vars    = {}
         self.entries = {}
 
-        for key, label, default, rw, options, var_cls in fields_list:
+        for key, label, default, enum_cls, rw, options, var_cls in fields_list:
                 var = var_cls(self.frame, value=default)
-                self.vars[key] = var
-                self.entries[key] = LabeledEntry(entry_frame, label, var, rw=rw, options=options)
+                self.entries[key] = LabeledEntry(entry_frame, label, var, enum_cls, rw=rw, options=options)
 
         self.entries[bmw.BMWSubSys.Freq].SetReadback(50)
 
@@ -125,11 +148,12 @@ class CoilFields:
           entry.Unlock()
     def Apply(self):
         print("Apply Button Pressed\n")
-        for entry in self.entries.values():
+        for key, entry in self.entries.items():
             entry.Lock()
-            # Send
+            print(f"val = {entry.Get()}")
+            self.sender.SendRequestMsg(self.coil, key, entry.Get())
             entry.Unlock()
-
+        self.sender.SendRequestMsg(self.coil, key, "Hello World Msg")
 
 
 class BeamMod(BaseTab):
@@ -165,7 +189,7 @@ class BeamMod(BaseTab):
          coils_grid.grid_columnconfigure(col, weight=1)
          coils_grid.grid_rowconfigure(row, weight=1)
 
-         field = CoilFields(coils_grid, coil, 20, row, col)
+         field = CoilFields(coils_grid, coil,self.sender, 20, row, col)
          self.coil_fields[coil] = field
   def CreateSuperCyclePanel(self, frame):
      ## SuperCycle Frame
