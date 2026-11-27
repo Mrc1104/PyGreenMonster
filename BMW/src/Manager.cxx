@@ -1,5 +1,8 @@
 #include "Manager.h"
+#include <cstdlib>
 #include <iostream>
+#include <new>
+#include "Coil.h"
 
 using namespace BMW;
 
@@ -9,19 +12,15 @@ Manager::Manager()
 , incoming_{}
 , incoming_sender_(incoming_)
 , enable_switch_{}
+, mem_coils_(sender_)
 {
-	for([[maybe_unused]] auto& data : meta_.GetHallA()) {
-		coils_.emplace_back( data , sender_);
-	}
-
 	worker_  = InterruptThread([this]{
 		int i = 0;
 		while(true) {
 			i++;
 			auto msg = this->incoming_.wait_and_pop();
-			PrintBMWMsg(&msg);
-			DeleteBMWMessage(&msg);
- 			sender_.send(CreateBMWMessage(nullptr, Request, Freq, CreateMessage(5)));
+			if( HandleMsg(msg) == false )
+ 				sender_.send(CreateBMWMessage(msg.coil, Error, Erro, CreateMessage("Failed to Handle Msg")));
 		}
 	});
 }
@@ -30,6 +29,38 @@ Manager::Manager()
 Manager::~Manager() {
 	CleanUp();
 }
+
+Manager::CoilMemManager::CoilMemManager(Sender<BMWMsg> sender)
+: items_{0}
+, coils_{nullptr}
+{
+	auto view = MetaData::Instance().GetHallA();
+	items_ = static_cast<std::size_t>( std::ranges::distance(view) );
+	if( items_ == 0) return;
+	coils_ = static_cast<Coil*>( std::malloc(items_ * sizeof(Coil)) );
+	if(!coils_) {
+		items_ = 0;
+		return;
+	}
+	std::size_t idx = 0;
+	for(auto& data : view) {
+		new (coils_ + idx++) Coil(data, sender);
+	}
+}
+
+Manager::CoilMemManager::~CoilMemManager()
+{
+	for( std::size_t i = 0; i < items_; i++) {
+		coils_[i].~Coil();
+	}
+	std::free( coils_ );
+}
+Coil* Manager::CoilMemManager::GetListofCoils(std::size_t& size)
+{
+	size = items_;
+	return coils_;
+}
+
 
 Manager& Manager::Instance()
 {
@@ -49,8 +80,98 @@ void Manager::CleanUp()
 
 Coil* Manager::GetListofCoils(std::size_t& size)
 {
-	size = coils_.size();
-	return coils_.data();
+	return mem_coils_.GetListofCoils(size);
+}
+
+bool Manager::HandleMsg(BMWMsg& msg)
+{
+	// PrintBMWMsg(&msg);
+	int status = true;
+	switch(msg.msg_type) {
+		case BMWMsgtype::Request:
+			status = HandleRequestMsg(msg);
+			break;
+		case BMWMsgtype::Command:
+			break;
+		case BMWMsgtype::Update:
+			status = HandleUpdateMsg(msg);
+			break;
+	}
+	DeleteBMWMessage(&msg);
+	return status;
+}
+
+bool Manager::CheckMsgHealth(BMWMsg& msg)
+{
+	bool healthy = true;
+	if( !msg.coil ) {
+ 		sender_.send(CreateBMWMessage(msg.coil, Request, Erro, CreateMessage("No valid coil was given!")));
+		healthy = false;
+	}
+	return healthy;
+}
+bool Manager::HandleRequestMsg(BMWMsg& msg)
+{
+	if( !CheckMsgHealth(msg) ) {
+		return false;
+	}
+	auto* coil = static_cast<Coil*>( msg.coil );
+	bool success = false;
+	switch(msg.msg_sys) {
+		case BMWMsgSubSys::Freq:
+			success = coil->RequestFrequency();
+			break;
+		case BMWMsgSubSys::Ampl:
+			success = coil->RequestAmplitude();
+			break;
+		case BMWMsgSubSys::Cycl:
+			success = coil->RequestCycles();
+			break;
+		case BMWMsgSubSys::Wave:
+			success = coil->RequestWave();
+			break;
+		case BMWMsgSubSys::Trig:
+			success = coil->RequestTriggerState();
+			break;
+		case BMWMsgSubSys::Stat:
+			success = coil->RequestStatus();
+			break;
+		default:
+ 			sender_.send(CreateBMWMessage(coil, Request, Erro, CreateMessage("Unknown Request")));
+	}
+	return success;
+}
+
+bool Manager::HandleUpdateMsg(BMWMsg& msg)
+{
+	if( !CheckMsgHealth(msg) ) {
+		return false;
+	}
+	auto* coil = static_cast<Coil*>( msg.coil );
+	bool success = false;
+	switch(msg.msg_sys) {
+		case BMWMsgSubSys::Freq:
+			success = coil->SetFrequency(msg.msg);
+			break;
+		case BMWMsgSubSys::Ampl:
+			success = coil->SetAmplitude(msg.msg);
+			break;
+		case BMWMsgSubSys::Cycl:
+			success = coil->SetCycles(msg.msg);
+			break;
+		case BMWMsgSubSys::Wave:
+			success = coil->SetWave(msg.msg);
+			break;
+		case BMWMsgSubSys::Trig:
+			success = coil->SetTriggerState(msg.msg);
+			break;
+		case BMWMsgSubSys::Stat:
+			success = coil->SetFrequency(msg.msg);
+			break;
+		default:
+ 			sender_.send(CreateBMWMessage(coil, Request, Erro, CreateMessage("Unknown Request")));
+	}
+	return success;
 }
 
 

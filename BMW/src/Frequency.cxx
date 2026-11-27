@@ -36,9 +36,12 @@ bool Frequency::Broadcast()
 	try {
 		fut.get();
 	} catch(std::runtime_error const& e) {
-		std::cerr << "Error Setting Frequency: " << e.what() << '\n';
+		std::string err_msg = "Error Setting Frequency: "  + std::string( e.what() );
+		std::cout << err_msg << '\n';
+ 		sender_.send(CreateBMWMessage(parent_, Error, Erro, CreateMessage(err_msg.c_str())));
 		return false;
 	}
+ 		sender_.send(CreateBMWMessage(parent_, Error, Erro, CreateMessage("Freq Success?")));
 	// TODO: Send to Remex
 	return true;
 }

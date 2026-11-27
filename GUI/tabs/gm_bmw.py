@@ -6,6 +6,29 @@ from GUI.tabs.gm_tab import BaseTab
 import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
 
+
+
+
+class EnableButton(tk.Button):
+    def __init__(self, parent, coil: bmw.BMWCoils, sender: BMWMsgSender, **kwargs):
+        super().__init__(parent, command = self._on_press, **kwargs)
+        self._status_spec = {
+                bmw.TriggerState.Disable: {"relief":"raised", "bg":gmc.red_off, "text":"Trigger " + bmw.TriggerState.Disable.name + 'd'},
+                bmw.TriggerState.Enable:  {"relief":"sunken", "bg":gmc.green  , "text":"Trigger " + bmw.TriggerState.Enable.name + 'd'}
+        }
+        self._current = bmw.TriggerState.Disable.value
+
+        self._coil = coil
+        self._sender = sender
+        self.Update(bmw.TriggerState.Disable)
+    def _request_invert_state(self):
+        self._sender.SendUpdateMsg(self._coil, bmw.BMWSubSys.Trig, bmw.TriggerState(self._current^1))
+    def _on_press(self):
+        self._request_invert_state()
+    def Update(self, state: bmw.TriggerState):
+            self._current=state.value
+            self.config(**self._status_spec[state])
+
 class LabeledEntry:
     def __init__(self, parent, label, entry_val, enum_cls = None, rw="normal", options=None):
         self._prev_val = entry_val.get()
@@ -77,8 +100,7 @@ class LabeledEntry:
             val = self._var.get()
         except:
             val = self._prev_val
-            # Setting the value indirectly
-            # via Tk.IntVar resets the validate to None
+            # Setting the value indirectly via Tk.IntVar resets the validate to None
             self._var.set(val)
             self._entry.config(validate="key")
         return val
@@ -137,7 +159,8 @@ class CoilFields:
         tk.Button(apply_frame, text="Apply", width=10, font=("Arial", 10), command=self.Apply).pack(side = "left", fill='x', padx=(5,5), pady=(2,2), expand=True)
         trigger_frame = tk.Frame(self.frame, bg=gmc.pewter)
         trigger_frame.pack(fill='x', expand=True)
-        self.enable_btn = u.BinaryButton(trigger_frame, "Trigger Disable ", "Trigger Enable", width = 10,font=("Arial", 10))
+
+        self.enable_btn = EnableButton(trigger_frame, coil, sender, width = 10,font=("Arial", 10))
         self.enable_btn.pack(side='left', fill='x', padx=(5,5), pady=(1,0), expand=True)
     
     def Lock(self):
@@ -150,10 +173,8 @@ class CoilFields:
         print("Apply Button Pressed\n")
         for key, entry in self.entries.items():
             entry.Lock()
-            print(f"val = {entry.Get()}")
-            self.sender.SendRequestMsg(self.coil, key, entry.Get())
+            self.sender.SendUpdateMsg(self.coil, key, entry.Get())
             entry.Unlock()
-        self.sender.SendRequestMsg(self.coil, key, "Hello World Msg")
 
 
 class BeamMod(BaseTab):
@@ -169,12 +190,10 @@ class BeamMod(BaseTab):
           print(f"coil name = {coil.GetName()}")
 
      self.CreateCoilPanel(tab)
-     self.CreateSuperCyclePanel(tab)
+     self.CreateNotebookPanels(tab)
      self.CheckForMsg()
 
   def CreateCoilPanel(self, frame):
-     tk.Label(frame, text="Coils", bg=gmc.green).pack(anchor="nw", pady=(5,0))
-
      ## Coil Frame
      coils_frame = tk.Frame(frame, width=600, height=400, bg=gmc.green)
      coils_frame.pack(padx=5, pady=5, fill="both", expand=True)
@@ -191,31 +210,43 @@ class BeamMod(BaseTab):
 
          field = CoilFields(coils_grid, coil,self.sender, 20, row, col)
          self.coil_fields[coil] = field
-  def CreateSuperCyclePanel(self, frame):
+  def CreateNotebookPanels(self, frame):
+     notebook_frame = tk.Frame(frame, width=600, height=100, bg=gmc.green)
+     notebook_frame.pack(padx=5, pady=5, fill="both", expand=True)
+     notebook = ttk.Notebook(notebook_frame)
+     notebook.pack(expand=True, fill="both")
+     self.CreateMsgBoxPanel(notebook, notebook_frame)
+     self.CreateSuperCyclePanel(notebook, notebook_frame)
+
+  def CreateSuperCyclePanel(self, notebook, frame):
      ## SuperCycle Frame
-     cycle_frame = tk.Frame(frame, width=600, height=100, bg=gmc.green)
-     cycle_frame.pack(padx=5, pady=5, fill="both", expand=True)
-     cycle_notebook = ttk.Notebook(cycle_frame)
-     cycle_notebook.pack(expand=True, fill="both")
-     sup_cyc_tab = tk.Frame(cycle_notebook, bg="lightblue")
-     sup_cyc_var = tk.StringVar(value="None")
-     for tool in ["Resizing", "Rotating"]:
-         tk.Radiobutton(
-             sup_cyc_tab,
-             text=tool,
-             variable=sup_cyc_var,
-             value=tool,
-             bg="lightblue",
-             ).pack(anchor="w", padx=20, pady=5)
+     tab = tk.Frame(frame, bg="lightblue")
+     var = tk.StringVar(value="None")
 
+     notebook.add(tab, text="Super Cycle")
+  def CreateMsgBoxPanel(self, notebook, frame):
+     ## Msg Box
+     msg_frame = tk.Frame(frame, width=600, height=100, bg=gmc.steel)
+     msg_frame.pack(padx=5, pady=5, fill="both", expand=True)
+     msg_scroll = tk.Scrollbar(msg_frame)
+     msg_scroll.pack(side="right", fill='y')
+     self.msg_list = tk.Listbox(msg_frame, bg="lightblue", yscrollcommand = msg_scroll.set)
+     self.msg_list.pack(side="left", fill="x", expand=True)
+     msg_scroll.config(command = self.msg_list.yview)
+     notebook.add(msg_frame, text="Log")
+  def AddMsgToBox(self, msg):
+      if self.msg_list.size() >= 50:
+        self.msg_list.delete(0)
+      self.msg_list.insert('end', msg)
+      self.msg_list.see('end')
 
-     cycle_notebook.add(sup_cyc_tab, text="Super Cycle")
 
   def CheckForMsg(self):
     while (msg := self.receiver.CheckForMsg()) is not None:
           print("Message received!")
           self.receiver.PrintMsg(msg)
-    print("No new messages")
+          self.AddMsgToBox(self.receiver.ParseMsg(msg))
+          bmw.DeleteMsg(msg)
     self.after(1000, self.CheckForMsg)
 
   def SendExampleMsg(self):

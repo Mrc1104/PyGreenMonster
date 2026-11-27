@@ -1,6 +1,7 @@
 #pragma once
 #include <string_view>
 #include <string>
+#include <optional>
 #include "QwAtomicEpicTypes.h"
 #include "Sender.h"
 #include "BMWMessages.h"
@@ -34,6 +35,8 @@ namespace BMW
 		void Attach(std::string_view pv);
 		Status GetStatus() const;
 		bool GetConnStatus() const;
+
+		std::optional<int> GetRemote() const;
 
 		void Update(int const& data) override;
 	};

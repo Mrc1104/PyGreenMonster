@@ -1,5 +1,6 @@
 #pragma once
 #include <string_view>
+#include <optional>
 #include "QwEpicHandler.h"
 #include "QwEpicChannel.h"
 #include "Sender.h"
@@ -52,6 +53,8 @@ namespace BMW
 		// if input == Type, enable
 		// else, disable
 		bool Toggle(WaveformType input);
+
+		std::optional<int> GetRemote() const;
 	};
 
 	class Waveform
@@ -67,6 +70,8 @@ namespace BMW
 		bool SetAndBroadcast(WaveformType input);
 		bool Broadcast();
 		WaveformType Get() const;
+
+		std::optional<int> GetRemote() const;
 	};
 
 
@@ -91,6 +96,19 @@ namespace BMW
 		sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Stat, CreateMessage(data)));
 	}
 
+
+	template<WaveformType Type>
+	std::optional<int> ConcreteWaveform<Type>::GetRemote() const
+	{
+		if(!GetChannel()) return std::nullopt;
+		try {
+			auto fut = GetChannel()->GetAsync<int>();
+			return std::optional<int>{fut.get()};
+		} catch(std::runtime_error const& e) {
+			std::cerr << "Error Setting Cycles: " << e.what() << '\n';
+			return std::nullopt;
+		}
+	}
 
 	template<WaveformType Type>
 	bool ConcreteWaveform<Type>::Enable()

@@ -11,6 +11,7 @@ void Waveform::Attach(std::string_view pv)
 }
 void Waveform::Set(WaveformType input)
 {
+	if( input != WaveformType::Sine && input != WaveformType::Ramp ) return;
 	active_ = input;
 }
 bool Waveform::Broadcast()
@@ -28,3 +29,17 @@ bool Waveform::SetAndBroadcast(WaveformType input)
 	return Broadcast();
 }
 WaveformType Waveform::Get() const { return active_; }
+
+
+std::optional<int> Waveform::GetRemote() const
+{
+	auto sine_opt = sine_.GetRemote();
+	auto ramp_opt = ramp_.GetRemote();
+	if( !sine_opt || !ramp_opt ) return std::nullopt;
+
+	if( *sine_opt == *ramp_opt ) {
+		std::cerr << "Error: Somehow sine and ramp are both active / de-active..?";
+		return std::nullopt;
+	}
+	return (*sine_opt == 1) ?  WaveformType::Sine : WaveformType::Ramp;
+}

@@ -178,7 +178,7 @@ namespace BMW {
 			auto fut = GetChannel()->GetAsync<int>();
 			return std::optional<int>{fut.get()};
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Setting Cycles: " << e.what() << '\n';
+			std::cerr << "Error Reading Amplitude: " << e.what() << '\n';
 			return std::nullopt;
 		}
 	}

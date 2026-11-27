@@ -22,6 +22,8 @@ void TriggerState::Attach(std::string_view pv)
 }
 void TriggerState::Set(TrigState input)
 {
+	if( input != TrigState::BMWEnable && input != TrigState::BMWDisable)
+		return;
 	active_ = input;
 }
 bool TriggerState::Broadcast()

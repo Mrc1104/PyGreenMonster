@@ -35,6 +35,19 @@ namespace BMW
 		bool SetCycles(std::size_t const input);
 		bool SetTriggerState(TrigState const state);
 
+		bool SetAmplitude(Message& msg);
+		bool SetWave(Message& msg);
+		bool SetFrequency(Message& msg);
+		bool SetCycles(Message& msg);
+		bool SetTriggerState(Message& msg);
+
+		bool RequestAmplitude();
+		bool RequestWave();
+		bool RequestFrequency();
+		bool RequestCycles();
+		bool RequestTriggerState();
+		bool RequestStatus();
+
 		const char* GetName() const;
 		int GetID() const;
 		Modtype GetModType() const;

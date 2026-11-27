@@ -39,6 +39,7 @@ class BMWMsgType(IntEnum):
     REQUEST = 0
     COMMAND = 1
     UPDATE  = 2
+    ERROR   = 3
 class BMWSubSys(IntEnum):
     Freq = 0
     Ampl = 1
@@ -52,9 +53,6 @@ class BMWMsg(ctypes.Structure):
                 ("msg_type", ctypes.c_int),
                 ("msg_sys" , ctypes.c_int),
                 ("content" , Msg.Message)]
-    def DeleteMsg(self):
-        DeleteMsg(self)
-
 CreateListOfCoils = wrap_function(BMWLib, "CreateListOfHallACoils", OpaquePointer  , [ctypes.POINTER(ctypes.c_size_t)])
 DeleteListOfCoils = wrap_function(BMWLib, "DestroyListOfCoils"    , None           , [OpaquePointer, ctypes.c_size_t] )
 GetCoilMemSize    = wrap_function(BMWLib, "GetCoilMemSize"        , ctypes.c_size_t, None                             )
@@ -92,7 +90,7 @@ class BMWMsgSender(OpaquePointer):
     def _Send(self, msg: BMWMsg):
         SendMsg(self._sender, ctypes.byref(msg))
         return
-    def SendRequestMsg(self, coil : BMWCoils, subsys : bmw.BMWSubSys, val):
+    def _CreateMsgPayload(self, val):
         match val:
             case int():
                 payload = Msg.CreateIntMsg(val)
@@ -104,7 +102,13 @@ class BMWMsgSender(OpaquePointer):
                 payload = Msg.CreateStrMsg(val)
             case _:
                 raise TypeError(f"Unsupported payload type for SendRequestMsg: {type(val).__name__}")
-        self._Send( CreateMsg(coil, BMWMsgType.REQUEST, subsys, payload) )
+        return payload
+    def SendRequestMsg(self, coil : BMWCoils, subsys : bmw.BMWSubSys, val):
+        self._Send( CreateMsg(coil, BMWMsgType.REQUEST, subsys, self._CreateMsgPayload(val)) )
+    def SendCommandMsg(self, coil : BMWCoils, subsys : bmw.BMWSubSys, val):
+        self._Send( CreateMsg(coil, BMWMsgType.COMMAND, subsys, self._CreateMsgPayload(val)) )
+    def SendUpdateMsg(self, coil : BMWCoils, subsys : bmw.BMWSubSys, val):
+        self._Send( CreateMsg(coil, BMWMsgType.UPDATE, subsys, self._CreateMsgPayload(val)) )
         
 class BMWMsgReceiver(OpaquePointer):
     def __init__(self):
@@ -115,7 +119,16 @@ class BMWMsgReceiver(OpaquePointer):
             return msg
         return None
     def PrintMsg(self, msg : BMWMsg):
+        print(f"PrintMsg : coil = {msg.coil}")
+        print(f"PrintMsg : sys = {BMWSubSys(msg.msg_sys).name}")
+        print(f"name = {GetCoilName(msg.coil)}")
         PrintMsg_(ctypes.byref(msg))
+    def ParseMsg(self, msg : BMWMsg) -> str:
+        msg_name = "" if msg.coil == None else GetCoilName(msg.coil)
+        msg_type = BMWMsgType(msg.msg_type).name
+        msg_sys  = BMWSubSys(msg.msg_sys).name
+        content  = Msg.ParseMsg(msg.content)
+        return f"Coil: {msg_name}, type: {msg_type}, sys: {msg_sys}, content: {content}"
 
 def SendExampleMsg(self):
    for coil in self.CoilManager:

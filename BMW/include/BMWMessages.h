@@ -7,7 +7,8 @@ extern "C"
 	{
 		Request = 0,
 		Command = 1,
-		Update  = 2
+		Update  = 2,
+		Error   = 3
 	};
 
 	enum BMWMsgSubSys
@@ -33,3 +34,6 @@ extern "C"
 
 	void PrintBMWMsg(BMWMsg* msg);
 };
+
+const char* stringify(BMWMsgtype type);
+const char* stringify(BMWMsgSubSys sys);

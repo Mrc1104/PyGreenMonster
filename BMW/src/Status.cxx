@@ -64,3 +64,14 @@ void State::Update(int const& data)
  	sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Stat, CreateMessage(data)));
 }
 
+std::optional<int> State::GetRemote() const
+{
+	if(!GetChannel()) return std::nullopt;
+	try {
+		auto fut = GetChannel()->GetAsync<int>();
+		return std::optional<int>{fut.get()};
+	} catch(std::runtime_error const& e) {
+		std::cerr << "Error Getting Status: " << e.what() << '\n';
+		return std::nullopt;
+	}
+}
