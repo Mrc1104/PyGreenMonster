@@ -7,7 +7,7 @@ extern "C" {
 	{
 		Int    = 0,
 		Double = 1,
-		String = 3
+		String = 2
 	};
 	union MessagePayload {
 		int    int_msg;
@@ -82,6 +82,5 @@ extern "C"
 	void DeleteMessage(Message* msg);
 
 	void PrintMessage(Message* msg);
-
 };
 

@@ -33,3 +33,15 @@ CreateIntMsg = wrap_function(ThQueueLib, "CreateIntMsg", Message, [ctypes.c_int]
 CreateDblMsg = wrap_function(ThQueueLib, "CreateDblMsg", Message, [ctypes.c_double])
 CreateStrMsg = wrap_function(ThQueueLib, "CreateStrMsg", Message, [ctypes.c_char_p])
 DeleteMsg    = wrap_function(ThQueueLib, "DeleteMessage", None  , [ctypes.POINTER(Message)])
+
+def ParseMsg(msg: Message):
+    match MessageType(msg.msg_type):
+        case MessageType.INT:
+            return int(msg.msg.int_msg)
+        case MessageType.DOUBLE:
+            return float(msg.msg.dbl_msg)
+        case MessageType.STRING:
+            return msg.msg.str_msg.decode("utf-8") if msg.msg.str_msg else ""
+        case _:
+            raise ValueError(f"Unknown MessageType: {msg.msg_type}")
+
