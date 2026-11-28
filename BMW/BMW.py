@@ -1,6 +1,5 @@
 from enum import IntEnum
 from typing import Union
-from datetime import datetime
 from pathlib import Path
 import ctypes
 import os
@@ -121,13 +120,17 @@ class BMWMsgReceiver(OpaquePointer):
         return None
     def PrintMsg(self, msg : BMWMsg):
         PrintMsg_(ctypes.byref(msg))
-    def ParseMsg(self, msg : BMWMsg) -> str:
-        msg_name = "None" if msg.coil == None else GetCoilName(msg.coil).decode("utf-8")
-        msg_type = BMWMsgType(msg.msg_type).name
-        msg_sys  = BMWSubSys(msg.msg_sys).name
+    def ParseMsg(self, msg : BMWMsg) -> tuple[int | None, BMWMsgType, BMWSubSys, int | float | str]:
+        msg_coil = msg.coil
+        msg_type = BMWMsgType(msg.msg_type)
+        msg_sys  = BMWSubSys(msg.msg_sys)
         content  = Msg.ParseMsg(msg.content)
-        time = datetime.now().strftime("%H:%M")
-        return f"[{time}]: {msg_name}, type: {msg_type}, sys: {msg_sys}, content: {content}"
+        return msg_coil, msg_type, msg_sys, content
+    def FormatParsedMsg(self, coil: int | None, msg_type: BMWMsgType, msg_sys: BMWSubSys, content: int | float | str):
+        coil_name = "None" if coil == None else GetCoilName(coil).decode("utf-8")
+        return f"{coil_name}, type: {msg_type.name}, sys: {msg_sys.name}, content: {content}"
+
+
 
 def SendExampleMsg(self):
    for coil in self.CoilManager:
@@ -145,6 +148,19 @@ class BMWCoils:
     def _as_parameter_(self) -> int:
         """Allows passing a BMWCoil instance directly to ctypes functions."""
         return self.obj
+    def __hash__(self) -> int:
+        # Dict key hashing scheme
+        return hash(self.obj)
+
+    def __eq__(self, other: object) -> bool:
+        # Dict key equality scheme
+        if isinstance(other, BMWCoils):
+            return self.obj == other.obj
+        if isinstance(other, ctypes.c_void_p):
+            return self.obj == other.value
+        if other is None or isinstance(other, int):
+            return self.obj == other
+        return NotImplemented
 
     def GetStatus(self) -> CoilStatus:
         return CoilStatus(GetCoilStatus(self))

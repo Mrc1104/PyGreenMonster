@@ -1,5 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
+from datetime import datetime
+from abc import ABC, abstractmethod
 import GUI.utils as u
 import GUI.Colors as gmc
 from GUI.tabs.gm_tab import BaseTab
@@ -7,9 +9,15 @@ import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
 
 
+class LockableButton(tk.Button, ABC):
+    def __init__(self, parent, **kwargs):
+        super().__init__(parent, kwargs)
+    def Lock(self):
+        self._entry.config(state="disable")
+    def Unlock(self):
+        self._entry.config(state="normal")
 
-
-class EnableButton(tk.Button):
+class EnableButton(LockableButton):
     def __init__(self, parent, coil: bmw.BMWCoils, sender: BMWMsgSender, **kwargs):
         super().__init__(parent, command = self._on_press, **kwargs)
         self._status_spec = {
@@ -90,9 +98,13 @@ class LabeledEntry:
         except ValueError:
             return False
 
-    def _EnumConvert(self, val):
+    def _EnumValConvert(self, val):
         if self.enum_cls is not None:
             return self.enum_cls[val].value
+        return val
+    def _EnumStrConvert(self, val):
+        if self.enum_cls is not None:
+            return self.enum_cls[val].name
         return val
 
     def _GetEntryVal(self):
@@ -106,7 +118,7 @@ class LabeledEntry:
         return val
 
     def Get(self):
-        return self._EnumConvert(self._GetEntryVal())
+        return self._EnumValConvert(self._GetEntryVal())
 
     def Lock(self):
         locked_state = "disable" if self._is_dropdown else "readonly"
@@ -119,7 +131,7 @@ class LabeledEntry:
 
     def SetReadback(self, val):
         if self._readback is not None:
-            self._readback.set(self._EnumConvert(val))
+            self._readback.set(self._EnumStrConvert(0.0))
 
 
 class CoilFields:
@@ -152,29 +164,39 @@ class CoilFields:
                 var = var_cls(self.frame, value=default)
                 self.entries[key] = LabeledEntry(entry_frame, label, var, enum_cls, rw=rw, options=options)
 
-        self.entries[bmw.BMWSubSys.FREQ].SetReadback(50)
 
         apply_frame = tk.Frame(self.frame, bg=gmc.pewter)
         apply_frame.pack(fill='x')
-        tk.Button(apply_frame, text="Apply", width=10, font=("Arial", 10), command=self.Apply).pack(side = "left", fill='x', padx=(5,5), pady=(2,2), expand=True)
+        self.apply_btn = LockableButton(apply_frame, text="Apply", width=10, font=("Arial", 10), command=self.Apply).pack(side = "left", fill='x', padx=(5,5), pady=(2,2), expand=True)
+
         trigger_frame = tk.Frame(self.frame, bg=gmc.pewter)
         trigger_frame.pack(fill='x', expand=True)
-
         self.enable_btn = EnableButton(trigger_frame, coil, sender, width = 10,font=("Arial", 10))
         self.enable_btn.pack(side='left', fill='x', padx=(5,5), pady=(1,0), expand=True)
     
     def Lock(self):
         for entry in self.entries.values():
           entry.Lock()
+        self.apply_btn.Lock()
+        self.enable_btn.Lock()
+        
     def Unlock(self):
         for entry in self.entries.values():
           entry.Unlock()
+        self.apply_btn.Unlock()
+        self.enable_btn.Unlock()
+
     def Apply(self):
         print("Apply Button Pressed\n")
         for key, entry in self.entries.items():
             entry.Lock()
             self.sender.SendUpdateMsg(self.coil, key, entry.Get())
             entry.Unlock()
+    def Update(self, sys: BMWSubSys, val):
+        if sys is  bmw.BMWSubSys.TRIG:
+            self.enable_btn.Update(bmw.TriggerState.Enable)
+        else:
+            self.entries[sys].SetReadback(val)
 
 
 class BeamMod(BaseTab):
@@ -207,9 +229,8 @@ class BeamMod(BaseTab):
          col = index % MAX_COLUMNS
          coils_grid.grid_columnconfigure(col, weight=1)
          coils_grid.grid_rowconfigure(row, weight=1)
+         self.coil_fields[coil] = CoilFields(coils_grid, coil,self.sender, 20, row, col)
 
-         field = CoilFields(coils_grid, coil,self.sender, 20, row, col)
-         self.coil_fields[coil] = field
   def CreateNotebookPanels(self, frame):
      notebook_frame = tk.Frame(frame, width=600, height=100, bg=gmc.green)
      notebook_frame.pack(padx=5, pady=5, fill="both", expand=True)
@@ -238,24 +259,37 @@ class BeamMod(BaseTab):
      h_scroll.config(command = self.msg_list.xview)
      notebook.add(msg_frame, text="Log")
   def AddMsgToBox(self, msg):
+      if msg is None:
+          return
+      tstmp_msg = f"[{datetime.now().strftime("%H:%M")}] {msg}"
       if self.msg_list.size() >= 100:
         self.msg_list.delete(0)
-      self.msg_list.insert('end', msg)
+      self.msg_list.insert('end', tstmp_msg)
       self.msg_list.see('end')
 
 
   def CheckForMsg(self):
     while (msg := self.receiver.CheckForMsg()) is not None:
-          self.AddMsgToBox(self.receiver.ParseMsg(msg))
+          coil, msg_type, msg_sys, content = self.receiver.ParseMsg(msg)
+          self.AddMsgToBox(self.receiver.FormatParsedMsg(coil, msg_type, msg_sys, content))
+          self.ProcessMsg(coil, msg_type, msg_sys, content)
           bmw.DeleteMsg(msg)
-    self.after(1000, self.CheckForMsg)
+    self.after(250, self.CheckForMsg)
 
-  def SendExampleMsg(self):
-    for coil in self.CoilManager:
-        self.sender.Send(bmw.CreateMsg(coil, bmw.BMWMsgType(0), bmw.BMWSubSys(0), Msg.CreateDblMsg(0.0)))
-        break
-    return
-
+  def ProcessMsg(self, coil: int | None, msg_type: bmw.BMWMsgType, msg_sys: bmw.BMWSubSys, content: int | float | str):
+      match msg_type:
+          case bmw.BMWMsgType.REQUEST:
+              self.AddMsgToBox("REQUEST MSG handling not implemented")
+          case bmw.BMWMsgType.COMMAND:
+              self.AddMsgToBox("COMMAND MSG handling not implemented")
+          case bmw.BMWMsgType.UPDATE:
+              self.coil_fields[coil].Update(msg_sys, content)
+          case bmw.BMWMsgType.ERROR:
+              #self.AddMsgToBox("ERROR MSG handling not implemented")
+              self.coil_fields[coil].Update(msg_sys, content )
+          case _:
+              self.AddMsgToBox("Unknown message type!")
+      return
   def CleanUp(self):
      print("beammod::Destory called")
      self.CoilManager.Close()
