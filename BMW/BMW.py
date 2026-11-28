@@ -1,5 +1,6 @@
 from enum import IntEnum
 from typing import Union
+from datetime import datetime
 from pathlib import Path
 import ctypes
 import os
@@ -41,13 +42,13 @@ class BMWMsgType(IntEnum):
     UPDATE  = 2
     ERROR   = 3
 class BMWSubSys(IntEnum):
-    Freq = 0
-    Ampl = 1
-    Cycl = 2
-    Wave = 3
-    Trig = 4
-    Stat = 5
-    Erro = 6
+    FREQ = 0
+    AMPL = 1
+    CYCL = 2
+    WAVE = 3
+    TRIG = 4
+    STAT = 5
+    ERRO = 6
 class BMWMsg(ctypes.Structure):
     _fields_ = [("coil"    , ctypes.c_void_p),
                 ("msg_type", ctypes.c_int),
@@ -121,11 +122,12 @@ class BMWMsgReceiver(OpaquePointer):
     def PrintMsg(self, msg : BMWMsg):
         PrintMsg_(ctypes.byref(msg))
     def ParseMsg(self, msg : BMWMsg) -> str:
-        msg_name = "" if msg.coil == None else GetCoilName(msg.coil)
+        msg_name = "None" if msg.coil == None else GetCoilName(msg.coil).decode("utf-8")
         msg_type = BMWMsgType(msg.msg_type).name
         msg_sys  = BMWSubSys(msg.msg_sys).name
         content  = Msg.ParseMsg(msg.content)
-        return f"Coil: {msg_name}, type: {msg_type}, sys: {msg_sys}, content: {content}"
+        time = datetime.now().strftime("%H:%M")
+        return f"[{time}]: {msg_name}, type: {msg_type}, sys: {msg_sys}, content: {content}"
 
 def SendExampleMsg(self):
    for coil in self.CoilManager:

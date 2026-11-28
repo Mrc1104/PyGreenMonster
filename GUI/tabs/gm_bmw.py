@@ -22,7 +22,7 @@ class EnableButton(tk.Button):
         self._sender = sender
         self.Update(bmw.TriggerState.Disable)
     def _request_invert_state(self):
-        self._sender.SendUpdateMsg(self._coil, bmw.BMWSubSys.Trig, bmw.TriggerState(self._current^1))
+        self._sender.SendUpdateMsg(self._coil, bmw.BMWSubSys.TRIG, bmw.TriggerState(self._current^1))
     def _on_press(self):
         self._request_invert_state()
     def Update(self, state: bmw.TriggerState):
@@ -140,11 +140,11 @@ class CoilFields:
         entry_frame.pack(fill='x')
 
         fields_list = [
-                (bmw.BMWSubSys.Freq, "Freq [Hz]", "10"  , None, "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.Ampl, "Ampl [A] ", "0.25", None, "normal", None, tk.DoubleVar),
-                (bmw.BMWSubSys.Cycl, "Cycles   ", "100" , None, "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.Stat, "Status   ", bmw.CoilStatus.OFF.name   , bmw.CoilStatus, "readonly", None, tk.StringVar),
-                (bmw.BMWSubSys.Wave, "Waveform ", bmw.WaveformType.Sine.name, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
+                (bmw.BMWSubSys.FREQ, "Freq [Hz]", "10"  , None, "normal", None, tk.IntVar),
+                (bmw.BMWSubSys.AMPL, "Ampl [A] ", "0.25", None, "normal", None, tk.DoubleVar),
+                (bmw.BMWSubSys.CYCL, "Cycles   ", "100" , None, "normal", None, tk.IntVar),
+                (bmw.BMWSubSys.STAT, "Status   ", bmw.CoilStatus.OFF.name   , bmw.CoilStatus, "readonly", None, tk.StringVar),
+                (bmw.BMWSubSys.WAVE, "Waveform ", bmw.WaveformType.Sine.name, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
         ]
         self.entries = {}
 
@@ -152,7 +152,7 @@ class CoilFields:
                 var = var_cls(self.frame, value=default)
                 self.entries[key] = LabeledEntry(entry_frame, label, var, enum_cls, rw=rw, options=options)
 
-        self.entries[bmw.BMWSubSys.Freq].SetReadback(50)
+        self.entries[bmw.BMWSubSys.FREQ].SetReadback(50)
 
         apply_frame = tk.Frame(self.frame, bg=gmc.pewter)
         apply_frame.pack(fill='x')
@@ -228,11 +228,14 @@ class BeamMod(BaseTab):
      ## Msg Box
      msg_frame = tk.Frame(frame, width=600, height=100, bg=gmc.steel)
      msg_frame.pack(padx=5, pady=5, fill="both", expand=True)
-     msg_scroll = tk.Scrollbar(msg_frame)
-     msg_scroll.pack(side="right", fill='y')
-     self.msg_list = tk.Listbox(msg_frame, bg="lightblue", yscrollcommand = msg_scroll.set)
+     v_scroll = tk.Scrollbar(msg_frame)
+     v_scroll.pack(side="right", fill='y')
+     h_scroll = tk.Scrollbar(msg_frame,  orient="horizontal")
+     h_scroll.pack(side="bottom", fill='x')
+     self.msg_list = tk.Listbox(msg_frame, bg="lightblue", xscrollcommand = h_scroll.set, yscrollcommand = v_scroll.set)
      self.msg_list.pack(side="left", fill="both", expand=True)
-     msg_scroll.config(command = self.msg_list.yview)
+     v_scroll.config(command = self.msg_list.yview)
+     h_scroll.config(command = self.msg_list.xview)
      notebook.add(msg_frame, text="Log")
   def AddMsgToBox(self, msg):
       if self.msg_list.size() >= 100:
