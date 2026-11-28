@@ -37,11 +37,9 @@ bool Frequency::Broadcast()
 		fut.get();
 	} catch(std::runtime_error const& e) {
 		std::string err_msg = "Error Setting Frequency: "  + std::string( e.what() );
-		std::cout << err_msg << '\n';
- 		sender_.send(CreateBMWMessage(parent_, Error, Erro, CreateMessage(err_msg.c_str())));
+ 		sender_.send(CreateBMWMessage(parent_, Error, Freq, CreateMessage(err_msg.c_str())));
 		return false;
 	}
- 		sender_.send(CreateBMWMessage(parent_, Error, Erro, CreateMessage("Freq Success?")));
 	// TODO: Send to Remex
 	return true;
 }
@@ -53,14 +51,15 @@ void Frequency::Attach(std::string_view pv)
 	AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 }
 
-std::optional<int> Frequency::GetRemote() const
+std::optional<int> Frequency::GetRemote()
 {
 	if(!GetChannel()) return std::nullopt;
 	try {
 		auto fut = GetChannel()->GetAsync<int>();
 		return std::optional<int>{fut.get()};
 	} catch(std::runtime_error const& e) {
-		std::cerr << "Error Setting Cycles: " << e.what() << '\n';
+		std::string err_msg = "Error Reading Remote Frequency: "  + std::string( e.what() );
+ 		sender_.send(CreateBMWMessage(parent_, Error, Freq, CreateMessage(err_msg.c_str())));
 		return std::nullopt;
 	}
 }

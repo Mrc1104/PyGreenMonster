@@ -24,6 +24,7 @@ namespace BMW
 	struct WaveformTypeTraits<WaveformType::Sine>
 	{
 		static constexpr std::string_view EPIC_PV_SUFFIX{":SINEWAVE"};
+		static constexpr std::string_view WAVE_NAME{"Sine"};
 		static constexpr int ENABLE  = 1;
 		static constexpr int DISABLE = 0;
 	};
@@ -31,6 +32,7 @@ namespace BMW
 	struct WaveformTypeTraits<WaveformType::Ramp>
 	{
 		static constexpr std::string_view EPIC_PV_SUFFIX{":RAMPWAVE"};
+		static constexpr std::string_view WAVE_NAME{"Ramp"};
 		static constexpr int ENABLE  = 1;
 		static constexpr int DISABLE = 0;
 	};
@@ -54,12 +56,14 @@ namespace BMW
 		// else, disable
 		bool Toggle(WaveformType input);
 
-		std::optional<int> GetRemote() const;
+		std::optional<int> GetRemote();
 	};
 
 	class Waveform
 	{
 		template <WaveformType T> using waveType = ConcreteWaveform<T>;
+		Coil* parent_;
+		Sender<BMWMsg> sender_;
 		waveType<WaveformType::Sine> sine_;
 		waveType<WaveformType::Ramp> ramp_;
 		WaveformType active_;
@@ -71,7 +75,7 @@ namespace BMW
 		bool Broadcast();
 		WaveformType Get() const;
 
-		std::optional<int> GetRemote() const;
+		std::optional<int> GetRemote();
 	};
 
 
@@ -98,14 +102,16 @@ namespace BMW
 
 
 	template<WaveformType Type>
-	std::optional<int> ConcreteWaveform<Type>::GetRemote() const
+	std::optional<int> ConcreteWaveform<Type>::GetRemote()
 	{
 		if(!GetChannel()) return std::nullopt;
 		try {
 			auto fut = GetChannel()->GetAsync<int>();
 			return std::optional<int>{fut.get()};
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Setting Cycles: " << e.what() << '\n';
+			std::string wave_name = std::string(WaveformTypeTraits<Type>::WAVE_NAME);
+			std::string err_msg = "Error Getting " + wave_name + " state: " + std::string( e.what() );
+ 			sender_.send(CreateBMWMessage(parent_, Error, Cycl, CreateMessage(err_msg.c_str())));
 			return std::nullopt;
 		}
 	}
@@ -121,7 +127,9 @@ namespace BMW
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Waveform Type: " << e.what() << '\n';
+			std::string wave_name = std::string(WaveformTypeTraits<Type>::WAVE_NAME);
+			std::string err_msg = "Error Enabling " + wave_name + " Waveform: " + std::string( e.what() );
+ 			sender_.send(CreateBMWMessage(parent_, Error, Wave, CreateMessage(err_msg.c_str())));
 			return false;
 		}
 		// TODO: Send to Remex
@@ -139,7 +147,9 @@ namespace BMW
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Waveform Type: " << e.what() << '\n';
+			std::string wave_name = std::string(WaveformTypeTraits<Type>::WAVE_NAME);
+			std::string err_msg = "Error Disabling " + wave_name + "Waveform: " + std::string( e.what() );
+ 			sender_.send(CreateBMWMessage(parent_, Error, Wave, CreateMessage(err_msg.c_str())));
 			return false;
 		}
 		// TODO: Send to Remex

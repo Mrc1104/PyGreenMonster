@@ -38,7 +38,8 @@ bool Cycles::Broadcast()
 	try {
 		fut.get();
 	} catch(std::runtime_error const& e) {
-		std::cerr << "Error Setting Cycles: " << e.what() << '\n';
+		std::string err_msg = "Error Setting Cycles: " + std::string(e.what());
+ 		sender_.send(CreateBMWMessage(parent_, Error, Cycl, CreateMessage(err_msg.c_str())));
 		return false;
 	}
 	// TODO: Send to Remex
@@ -53,14 +54,15 @@ bool Cycles::SetAndBroadcast(int input)
 
 int Cycles::Get() const { return cycles_.Load(); }
 
-std::optional<int> Cycles::GetRemote() const
+std::optional<int> Cycles::GetRemote()
 {
 	if(!GetChannel()) return std::nullopt;
 	try {
 		auto fut = GetChannel()->GetAsync<int>();
 		return std::optional<int>{fut.get()};
 	} catch(std::runtime_error const& e) {
-		std::cerr << "Error Setting Cycles: " << e.what() << '\n';
+		std::string err_msg = "Error Setting Cycles: " + std::string(e.what());
+ 		sender_.send(CreateBMWMessage(parent_, Error, Cycl, CreateMessage(err_msg.c_str())));
 		return std::nullopt;
 	}
 }

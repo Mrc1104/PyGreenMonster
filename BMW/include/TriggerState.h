@@ -105,7 +105,8 @@ namespace BMW
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Trigger Enable: " << e.what() << '\n';
+			std::string err_msg = "Error Enabling Trigger: " + std::string(e.what());
+ 			sender_.send(CreateBMWMessage(parent_, Error, Trig, CreateMessage(err_msg.c_str())));
 			return false;
 		}
 		// TODO: Send to Remex
@@ -123,7 +124,8 @@ namespace BMW
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Trigger Enable: " << e.what() << '\n';
+			std::string err_msg = "Error Disabling Trigger: " + std::string(e.what());
+ 			sender_.send(CreateBMWMessage(parent_, Error, Trig, CreateMessage(err_msg.c_str())));
 			return false;
 		}
 		// TODO: Send to Remex

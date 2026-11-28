@@ -143,8 +143,8 @@ class CoilFields:
                 (bmw.BMWSubSys.Freq, "Freq [Hz]", "10"  , None, "normal", None, tk.IntVar),
                 (bmw.BMWSubSys.Ampl, "Ampl [A] ", "0.25", None, "normal", None, tk.DoubleVar),
                 (bmw.BMWSubSys.Cycl, "Cycles   ", "100" , None, "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.Wave, "Status   ", bmw.CoilStatus.OFF.name   , bmw.CoilStatus, "readonly", None, tk.StringVar),
-                (bmw.BMWSubSys.Stat, "Waveform ", bmw.WaveformType.Sine.name, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
+                (bmw.BMWSubSys.Stat, "Status   ", bmw.CoilStatus.OFF.name   , bmw.CoilStatus, "readonly", None, tk.StringVar),
+                (bmw.BMWSubSys.Wave, "Waveform ", bmw.WaveformType.Sine.name, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
         ]
         self.entries = {}
 
@@ -231,11 +231,11 @@ class BeamMod(BaseTab):
      msg_scroll = tk.Scrollbar(msg_frame)
      msg_scroll.pack(side="right", fill='y')
      self.msg_list = tk.Listbox(msg_frame, bg="lightblue", yscrollcommand = msg_scroll.set)
-     self.msg_list.pack(side="left", fill="x", expand=True)
+     self.msg_list.pack(side="left", fill="both", expand=True)
      msg_scroll.config(command = self.msg_list.yview)
      notebook.add(msg_frame, text="Log")
   def AddMsgToBox(self, msg):
-      if self.msg_list.size() >= 50:
+      if self.msg_list.size() >= 100:
         self.msg_list.delete(0)
       self.msg_list.insert('end', msg)
       self.msg_list.see('end')

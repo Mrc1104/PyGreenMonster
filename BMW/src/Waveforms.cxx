@@ -1,7 +1,9 @@
 #include "Waveforms.h"
 using namespace BMW;
 Waveform::Waveform(Coil* coil, Sender<BMWMsg> sender)
-: sine_(coil, sender)
+: parent_(coil)
+, sender_(sender)
+, sine_(coil, sender)
 , ramp_(coil, sender) {}
 
 void Waveform::Attach(std::string_view pv)
@@ -31,14 +33,15 @@ bool Waveform::SetAndBroadcast(WaveformType input)
 WaveformType Waveform::Get() const { return active_; }
 
 
-std::optional<int> Waveform::GetRemote() const
+std::optional<int> Waveform::GetRemote()
 {
 	auto sine_opt = sine_.GetRemote();
 	auto ramp_opt = ramp_.GetRemote();
 	if( !sine_opt || !ramp_opt ) return std::nullopt;
 
 	if( *sine_opt == *ramp_opt ) {
-		std::cerr << "Error: Somehow sine and ramp are both active / de-active..?";
+		const char* err_msg = "Error: Somehow sine and ramp are both active / de-active..?";
+ 		sender_.send(CreateBMWMessage(parent_, Error, Cycl, CreateMessage(err_msg)));
 		return std::nullopt;
 	}
 	return (*sine_opt == 1) ?  WaveformType::Sine : WaveformType::Ramp;

@@ -119,9 +119,6 @@ class BMWMsgReceiver(OpaquePointer):
             return msg
         return None
     def PrintMsg(self, msg : BMWMsg):
-        print(f"PrintMsg : coil = {msg.coil}")
-        print(f"PrintMsg : sys = {BMWSubSys(msg.msg_sys).name}")
-        print(f"name = {GetCoilName(msg.coil)}")
         PrintMsg_(ctypes.byref(msg))
     def ParseMsg(self, msg : BMWMsg) -> str:
         msg_name = "" if msg.coil == None else GetCoilName(msg.coil)

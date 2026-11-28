@@ -21,6 +21,7 @@ Manager::Manager()
 			auto msg = this->incoming_.wait_and_pop();
 			if( HandleMsg(msg) == false )
  				sender_.send(CreateBMWMessage(msg.coil, Error, Erro, CreateMessage("Failed to Handle Msg")));
+			DeleteBMWMessage(&msg);
 		}
 	});
 }
@@ -97,7 +98,6 @@ bool Manager::HandleMsg(BMWMsg& msg)
 			status = HandleUpdateMsg(msg);
 			break;
 	}
-	DeleteBMWMessage(&msg);
 	return status;
 }
 
@@ -166,7 +166,6 @@ bool Manager::HandleUpdateMsg(BMWMsg& msg)
 			success = coil->SetTriggerState(msg.msg);
 			break;
 		case BMWMsgSubSys::Stat:
-			success = coil->SetFrequency(msg.msg);
 			break;
 		default:
  			sender_.send(CreateBMWMessage(coil, Request, Erro, CreateMessage("Unknown Request")));

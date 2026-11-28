@@ -36,7 +36,7 @@ namespace BMW
 		Status GetStatus() const;
 		bool GetConnStatus() const;
 
-		std::optional<int> GetRemote() const;
+		std::optional<int> GetRemote();
 
 		void Update(int const& data) override;
 	};

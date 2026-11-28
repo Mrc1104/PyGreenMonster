@@ -28,7 +28,7 @@ namespace BMW {
 		bool SetAndBroadcast(dataType input);
 		bool Broadcast();
 		dataType Get() const;
-		std::optional<int> GetRemote() const;
+		std::optional<int> GetRemote();
 
 		void Update(int const& data) override;
 	private:
