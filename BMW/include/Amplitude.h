@@ -27,7 +27,7 @@ namespace BMW {
 		virtual dataType Get() const = 0;
 		virtual bool Broadcast() = 0;
 		virtual bool SetAndBroadcast(dataType input) = 0;
-		virtual std::optional<dataType> GetRemote() const = 0;
+		virtual std::optional<dataType> GetRemote() = 0;
 	};
 
 	struct RampBounds
@@ -69,7 +69,7 @@ namespace BMW {
 		bool Broadcast() override;
 		bool SetAndBroadcast(dataType input) override;
 		dataType Get() const override;
-		std::optional<dataType> GetRemote() const override;
+		std::optional<dataType> GetRemote() override;
 
 		void Update(dataType const& data) override;
 
@@ -101,7 +101,7 @@ namespace BMW {
 		dataType Get() const override;
 		bool Broadcast() override;
 		bool SetAndBroadcast(dataType input) override;
-		std::optional<dataType> GetRemote() const override;
+		std::optional<dataType> GetRemote() override;
 	};
 
 	template<typename Bounds>
@@ -154,7 +154,8 @@ namespace BMW {
 		try {
 			fut.get();
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Setting Amplitude: " << e.what() << '\n';
+			std::string err_msg = "Error Setting Amplitude: "  + std::string( e.what() );
+ 			sender_.send(CreateBMWMessage(parent_, Error, Ampl, CreateMessage(err_msg.c_str())));
 			return false;
 		}
 		// TODO: Send to Remex
@@ -171,14 +172,15 @@ namespace BMW {
 	typename WaveAmplitude<Bounds>::dataType WaveAmplitude<Bounds>::Get() const { return value_.Load(); }
 
 	template<typename Bounds>
-	std::optional<typename WaveAmplitude<Bounds>::dataType> WaveAmplitude<Bounds>::GetRemote() const
+	std::optional<typename WaveAmplitude<Bounds>::dataType> WaveAmplitude<Bounds>::GetRemote()
 	{
 		if(!GetChannel()) return std::nullopt;
 		try {
 			auto fut = GetChannel()->GetAsync<int>();
 			return std::optional<int>{fut.get()};
 		} catch(std::runtime_error const& e) {
-			std::cerr << "Error Reading Amplitude: " << e.what() << '\n';
+			std::string err_msg = "Error Reading Amplitude: "  + std::string( e.what() );
+ 			sender_.send(CreateBMWMessage(parent_, Error, Ampl, CreateMessage(err_msg.c_str())));
 			return std::nullopt;
 		}
 	}

@@ -86,7 +86,7 @@ bool Coil::SetWave(Message& msg)
 	bool success = true;
 	switch(msg.type) {
 		case MessageType::Int:
-			SetAmplitude(msg.payload.int_msg);
+			SetWave(WaveformType(msg.payload.int_msg));
 			break;
 		default:
 			success = false;

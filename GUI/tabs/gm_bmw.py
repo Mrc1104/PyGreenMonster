@@ -243,8 +243,6 @@ class BeamMod(BaseTab):
 
   def CheckForMsg(self):
     while (msg := self.receiver.CheckForMsg()) is not None:
-          print("Message received!")
-          self.receiver.PrintMsg(msg)
           self.AddMsgToBox(self.receiver.ParseMsg(msg))
           bmw.DeleteMsg(msg)
     self.after(1000, self.CheckForMsg)

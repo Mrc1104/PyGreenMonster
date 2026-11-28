@@ -43,7 +43,7 @@ bool Amplitude::SetAndBroadcast(dataType input)
 	return ptr_->Broadcast();
 }
 
-std::optional<Amplitude::dataType> Amplitude::GetRemote() const
+std::optional<Amplitude::dataType> Amplitude::GetRemote()
 {
 	return ptr_->GetRemote();	
 }

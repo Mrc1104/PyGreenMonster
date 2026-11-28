@@ -166,6 +166,8 @@ bool Manager::HandleUpdateMsg(BMWMsg& msg)
 			success = coil->SetTriggerState(msg.msg);
 			break;
 		case BMWMsgSubSys::Stat:
+			// We don't have write permission
+			success = true;
 			break;
 		default:
  			sender_.send(CreateBMWMessage(coil, Request, Erro, CreateMessage("Unknown Request")));
