@@ -47,9 +47,9 @@ void print_section_header(const char* text)
 }
 
 Amplitude GetAmplitude(int wave = 0) {
-	if(wave == 0) return SineAmplitude(nullptr, Sender<BMWMsg>());
-	if(wave == 1) return RampAmplitude(nullptr, Sender<BMWMsg>());
-	else return RFVernierAmplitude(nullptr, Sender<BMWMsg>());
+	if(wave == 0) return Amplitude(nullptr, Sender<BMWMsg>(), AmplitudeBounds::Types::SineBounds);
+	if(wave == 1) return Amplitude(nullptr, Sender<BMWMsg>(), AmplitudeBounds::Types::RampBounds);
+	else return Amplitude(nullptr, Sender<BMWMsg>(), AmplitudeBounds::Types::EnergyBounds);
 }
 int main(int argc, char** argv)
 {
