@@ -38,15 +38,17 @@ class EnableButton(LockableButton):
             self.config(**self._status_spec[state])
 
 class LabeledEntry:
-    def __init__(self, parent, label, entry_val, enum_cls = None, rw="normal", options=None):
+    def __init__(self, parent, label, entry_val, unit: bmw.BMWUnits, enum_cls = None, rw="normal", options=None):
         self._prev_val = entry_val.get()
         self.enum_cls  = enum_cls
+        self._base_label = label
 
         self._frame = tk.Frame(parent, bg = gmc.pewter)
         self._frame.pack(anchor='w', pady=(5,5), fill='x', expand=True)
 
         self._label = tk.Label(self._frame, text=label, font=("Arial", 10), bg = gmc.pewter)
         self._label.pack(side='left', padx=(0,5), expand=False)
+        self.SetUnits(unit)
 
         self._readback = None
         self.modifiable= (rw != "readonly")
@@ -133,6 +135,9 @@ class LabeledEntry:
         if self._readback is not None:
             self._readback.set(self._EnumStrConvert(0.0))
 
+    def SetUnits(self, unit: bmw.BMWUnits):
+        self._label.config(text = f"{self._base_label} {unit.name:>{5}}")
+
 
 class CoilFields:
 
@@ -152,17 +157,19 @@ class CoilFields:
         entry_frame.pack(fill='x')
 
         fields_list = [
-                (bmw.BMWSubSys.FREQ, "Freq [Hz]", "10"  , None, "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.AMPL, "Ampl [A] ", "0.25", None, "normal", None, tk.DoubleVar),
-                (bmw.BMWSubSys.CYCL, "Cycles   ", "100" , None, "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.STAT, "Status   ", bmw.CoilStatus.OFF.name   , bmw.CoilStatus, "readonly", None, tk.StringVar),
-                (bmw.BMWSubSys.WAVE, "Waveform ", bmw.WaveformType.Sine.name, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
+                (bmw.BMWSubSys.FREQ, "Freq", "10"  , bmw.BMWUnits.Hz, None, "normal", None, tk.IntVar),
+                (bmw.BMWSubSys.AMPL, "Ampl", "0.25", bmw.BMWUnits.A       , None, "normal", None, tk.DoubleVar),
+                (bmw.BMWSubSys.CYCL, "Cycles", "100" , bmw.BMWUnits.UNITLESS, None, "normal", None, tk.IntVar),
+                (bmw.BMWSubSys.STAT, "Status", bmw.CoilStatus.OFF.name,    bmw.BMWUnits.UNITLESS, bmw.CoilStatus, "readonly", None, tk.StringVar),
+                (bmw.BMWSubSys.WAVE, "Waveform", bmw.WaveformType.Sine.name, bmw.BMWUnits.UNITLESS, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
         ]
         self.entries = {}
 
-        for key, label, default, enum_cls, rw, options, var_cls in fields_list:
+        for key, label, default, unit, enum_cls, rw, options, var_cls in fields_list:
+                if self.coil.GetType() is bmw.CoilType.Energy and label == "Ampl":
+                    unit = bmw.BMWUnits.MeV
                 var = var_cls(self.frame, value=default)
-                self.entries[key] = LabeledEntry(entry_frame, label, var, enum_cls, rw=rw, options=options)
+                self.entries[key] = LabeledEntry(entry_frame, label, var, unit, enum_cls, rw=rw, options=options)
 
 
         apply_frame = tk.Frame(self.frame, bg=gmc.pewter)
@@ -193,10 +200,15 @@ class CoilFields:
             self.sender.SendUpdateMsg(self.coil, key, entry.Get())
             entry.Unlock()
     def Update(self, sys: BMWSubSys, val):
-        if sys is  bmw.BMWSubSys.TRIG:
-            self.enable_btn.Update(bmw.TriggerState.Enable)
-        else:
-            self.entries[sys].SetReadback(val)
+        match sys:
+            case bmw.BMWSubSys.TRIG:
+                self.enable_btn.Update(bmw.TriggerState.Enable)
+            case bmw.BMWSubSys.WAVE:
+                self.entries[sys].SetReadback(val)
+                if self.coil.GetType() is not bmw.CoilType.Energy:
+                    self.entries[bmw.BMWSubSys.AMPL].SetUnits(bmw.WAVE_TO_UNIT_DICT[bmw.WaveformType(val)])
+            case _:
+                self.entries[sys].SetReadback(val)
 
 
 class BeamMod(BaseTab):
@@ -286,7 +298,7 @@ class BeamMod(BaseTab):
               self.coil_fields[coil].Update(msg_sys, content)
           case bmw.BMWMsgType.ERROR:
               #self.AddMsgToBox("ERROR MSG handling not implemented")
-              self.coil_fields[coil].Update(msg_sys, content )
+              pass
           case _:
               self.AddMsgToBox("Unknown message type!")
       return

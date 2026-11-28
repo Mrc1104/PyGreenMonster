@@ -48,6 +48,22 @@ class BMWSubSys(IntEnum):
     TRIG = 4
     STAT = 5
     ERRO = 6
+
+class BMWUnits(IntEnum):
+    V   = 0
+    A   = 1
+    MeV = 2
+    Hz  = 3
+    UNITLESS=4
+    @property
+    def name(self):
+        if self is BMWUnits.UNITLESS:
+            return ""
+        return f"[{super().name}]"
+WAVE_TO_UNIT_DICT: dict[WaveformType,BMWUnits] = {
+        WaveformType.Sine: BMWUnits.A,
+        WaveformType.Ramp: BMWUnits.V
+}
 class BMWMsg(ctypes.Structure):
     _fields_ = [("coil"    , ctypes.c_void_p),
                 ("msg_type", ctypes.c_int),
