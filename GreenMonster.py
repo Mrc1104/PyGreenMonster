@@ -22,7 +22,7 @@ class GreenMonster:
         os.environ["TCL_LIBRARY"] = "/lib64/tcl8.5/"
         self.win = tk.Tk()
         self.win.title("Green Monster")
-        self.win.geometry("800x775")
+        self.win.geometry("800x825")
         self.win.configure(background=gmc.green)
         self.adc_options_vars = [tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()]
         self.bm_test_setting = tk.StringVar()
@@ -30,7 +30,7 @@ class GreenMonster:
         self.get_green_monster_style()
         # Example: self.cmsg   = CMsgServer(RemexClientLib,            CMsgHost             ,          CMsgPassword              )
         # Example: self.cmsg   = CMsgServer(RemexClientLib, bytes("adaq1.jlab.org", "utf-8"), bytes("MollerIntegrating", "utf-8"))
-        self.cmsg = Remex.CMsgServer(Remex.RemexClientLib, None, None)
+        #self.cmsg = Remex.CMsgServer(Remex.RemexClientLib, None, None)
         self.create_footer()
         self.create_widgets()
 

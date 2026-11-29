@@ -8,7 +8,7 @@ from GUI.tabs.gm_tab import BaseTab
 import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
 from GUI.tabs.gm_bmw_diag import *
-from GUI.tabs.gm_timer import SimpleCountDown
+from GUI.tabs.gm_timer import *
 
 class LockableButton(tk.Button, ABC):
     def __init__(self, parent, **kwargs):
@@ -278,7 +278,7 @@ class BeamMod(BaseTab):
      timer_frame = tk.Frame(left_controls, bg = "lightblue")
      timer_frame.pack(side='top', fill = 'x', padx=(5,5), pady=(1,0))
      self.sup_cyc_timer = SimpleCountDown(timer_frame)
-     self.sup_cyc_timer.Set(500)
+     self.sup_cyc_timer.SetCallback(lambda : print("Hello timer callback"))
      self.sup_cyc_timer.Start()
 
      self.CreateSuperCyclePreview(cycle_frame)
@@ -300,11 +300,28 @@ class BeamMod(BaseTab):
       for preview in self.previews:
           preview.Next()
       self._RefreshPreview()
+  def WaitForNextCycle(self):
+      wait_dur = 10
+      self.AddMsgToBox(f"Super Cycle Paused for [{FormatTime(wait_dur)}]")
+      self.sup_cyc_timer.Set(wait_dur)
+      self.sup_cyc_timer.SetCallback(lambda: self.StartSuperCycle())
+      self._NextSuperCycle()
+      self.sup_cyc_timer.Start()
 
   def StartSuperCycle(self):
-      print("Starting SuperCycle!")
+      view = self.previews[0].Current()
+      if view is not None:
+        coil_id, entry = view
+        duration = entry.GetDur() 
+        self.sup_cyc_timer.Set(duration)
+        self.sup_cyc_timer.SetCallback(lambda: self.WaitForNextCycle())
+        self.sup_cyc_timer.Start()
+        self.AddMsgToBox(f"Super Cycle Enabled: Cycle Duration [{FormatTime(duration)}]")
+
   def StopSuperCycle(self):
-      print("Stopping SuperCycle!")
+      self.AddMsgToBox("Super Cycle Disabled")
+      self.sup_cyc_timer.Stop()
+
   def DrawSupCycleList(self, frame):
       for widget in frame.winfo_children():
          widget.destroy()
@@ -323,7 +340,6 @@ class BeamMod(BaseTab):
           local_row = SuperCyclConfig(frame, entry.GetName(), entry.GetAmp(), entry.GetDur(), "disabled", 5).grid(
                   row = grid_row, column = base_col+1, sticky="ew"
           )
-
   def CreateMsgBoxPanel(self, notebook, frame):
      ## Msg Box
      msg_frame = tk.Frame(frame, width=600, height=100, bg=gmc.steel)

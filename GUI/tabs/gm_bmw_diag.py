@@ -55,7 +55,7 @@ class SuperCycleDialog(BaseTab):
     def _LoadDefaultEntryList(self):
         for ll in self.tab_list.values():
             for coil in self._parent().CoilManager:
-                self._AddEntryToList(ll, coil.GetName(), coil.GetId(), 0.0, 0)
+                self._AddEntryToList(ll, coil.GetName(), coil.GetId(), 1.0, 5)
     def GetEntryList(self, config_index: int) -> CoilListView:
         if config_index not in self.config_list:
             raise IndexError(f"Invalid config index: {config_index}")
@@ -162,7 +162,7 @@ class SortedCoilList(BaseTab):
         row_frame = tk.Frame(self)
         row_frame.columnconfigure(0, weight=1)
 
-        entry = SuperCyclConfig(row_frame, name, 0.0, 0)
+        entry = SuperCyclConfig(row_frame, name, amp_val, dur_val)
         entry.grid(row=0, column=0, sticky='ew')
 
         up_btn = button = tk.Button(row_frame, text=up_triangle, width=2, font=("Arial", 10), command=lambda rf = row_frame: self.MoveUp(rf))
@@ -242,8 +242,7 @@ class CoilPreview:
         total = len(self.view)
         if total == 0:
             return None
-        self.Clamp()
-        return self.view[(self.index+1) % total]
+        self.index = (self.index+1) % total
     def VisiblePair(self)->list:
         total = len(self.view)
         if total == 0:
