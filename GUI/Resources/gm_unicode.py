@@ -1,0 +1,7 @@
+up_arrow      = '\u2191'
+down_arrow    = '\u2193'
+up_triangle   = '\u25b2'
+down_triangle = '\u25bc'
+del_x         = '\u2715'
+del_x_bold    = '\u2716'
+refresh       = '\u21bb'

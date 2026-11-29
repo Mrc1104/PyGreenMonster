@@ -7,7 +7,8 @@ import GUI.Colors as gmc
 from GUI.tabs.gm_tab import BaseTab
 import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
-
+from GUI.tabs.gm_bmw_diag import *
+from GUI.tabs.gm_timer import SimpleCountDown
 
 class LockableButton(tk.Button, ABC):
     def __init__(self, parent, **kwargs):
@@ -220,10 +221,9 @@ class BeamMod(BaseTab):
      self.CoilManager = bmw.BeamModCoils()
      self.sender = bmw.BMWMsgSender()
      self.receiver = bmw.BMWMsgReceiver()
-     for coil in self.CoilManager:
-          print(f"coil name = {coil.GetName()}")
 
      self.CreateCoilPanel(tab)
+     self._super_cycle_diag = SuperCycleDialog(tab, self)
      self.CreateNotebookPanels(tab)
      self.CheckForMsg()
 
@@ -255,8 +255,75 @@ class BeamMod(BaseTab):
      ## SuperCycle Frame
      tab = tk.Frame(frame, bg="lightblue")
      var = tk.StringVar(value="None")
+     control_frame = tk.Frame(tab, bg = "lightblue")
+     control_frame.pack(side="top", fill = 'x', pady=(5,5))
+     sup_cycl_en_btn  = u.BinaryButton(control_frame, "Disabled", "Enabled", self.StopSuperCycle, self.StartSuperCycle, width = 10,font=("Arial", 10))
+     sup_cycl_en_btn.pack(side='left', fill='x', padx=(2,0), pady=(1,0), expand=True)
 
+     cycle_frame = tk.Frame(tab, bg = "lightblue")
+     cycle_frame.pack(side="top", fill = 'x', pady=(2,0))
+
+     left_controls = tk.Frame(cycle_frame, bg = "lightblue")
+     left_controls.pack(side="left", fill = 'x', pady=(2,0))
+    
+     btn_frame = tk.Frame(left_controls, bg = "lightblue")
+     btn_frame.pack(side='top', fill = 'x', padx=(5,5), pady=(1,0))
+
+     sup_cycl_diag = LockableButton(btn_frame, text="Sup. Cycle Config", font=("Arial", 10), bg = gmc.pewter, command=self._super_cycle_diag.ToggleDialogBox)
+     sup_cycl_diag.pack(side='left', fill='x', padx=(5,5), pady=(1,0), expand=True)
+    
+     refresh_btn = LockableButton(btn_frame, text=refresh, font=("Arial", 10),bg = gmc.pewter, command=self._RefreshPreview)
+     refresh_btn.pack(side='left')
+
+     timer_frame = tk.Frame(left_controls, bg = "lightblue")
+     timer_frame.pack(side='top', fill = 'x', padx=(5,5), pady=(1,0))
+     self.sup_cyc_timer = SimpleCountDown(timer_frame)
+     self.sup_cyc_timer.Set(500)
+     self.sup_cyc_timer.Start()
+
+     self.CreateSuperCyclePreview(cycle_frame)
      notebook.add(tab, text="Super Cycle")
+
+
+  def CreateSuperCyclePreview(self, frame):
+      self.previews = [
+              CoilPreview(self._super_cycle_diag.GetEntryList(0)),
+              CoilPreview(self._super_cycle_diag.GetEntryList(1))
+      ]
+
+      self.preview_frame = tk.Frame(frame, bg = "lightblue")
+      self.preview_frame.pack(side='left',  expand = True)
+      self._RefreshPreview()
+  def _RefreshPreview(self):
+      self.DrawSupCycleList(self.preview_frame)
+  def _NextSuperCycle(self):
+      for preview in self.previews:
+          preview.Next()
+      self._RefreshPreview()
+
+  def StartSuperCycle(self):
+      print("Starting SuperCycle!")
+  def StopSuperCycle(self):
+      print("Stopping SuperCycle!")
+  def DrawSupCycleList(self, frame):
+      for widget in frame.winfo_children():
+         widget.destroy()
+      labels = ("Current", "Next")
+      for idx, preview in enumerate(self.previews):
+        base_col = 2*idx
+        tk.Label(
+            frame, text=f"Config {idx + 1}",
+            font=("Arial", 10, "bold"), bg="lightblue"
+        ).grid(row=0, column=base_col, columnspan=2, sticky="ew", padx=(6 if idx > 0 else 2, 2))
+        for row_idx, (coil_id, entry) in enumerate(preview.VisiblePair()):
+          grid_row = row_idx + 1
+          tk.Label(frame, text=labels[row_idx],font=("Arial", 10), bg = "lightblue", anchor='w').grid(
+                  row=grid_row, column = base_col, sticky='w', padx=(2,4)
+          )
+          local_row = SuperCyclConfig(frame, entry.GetName(), entry.GetAmp(), entry.GetDur(), "disabled", 5).grid(
+                  row = grid_row, column = base_col+1, sticky="ew"
+          )
+
   def CreateMsgBoxPanel(self, notebook, frame):
      ## Msg Box
      msg_frame = tk.Frame(frame, width=600, height=100, bg=gmc.steel)

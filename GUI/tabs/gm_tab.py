@@ -3,7 +3,7 @@ import tkinter as tk
 
 class BaseTab(tk.Frame, ABC):
     def __init__(self, parent, **kwargs):
-        super().__init__(parent, kwargs)
+        super().__init__(parent, **kwargs)
         self._cleaned_up = False
 
     @abstractmethod

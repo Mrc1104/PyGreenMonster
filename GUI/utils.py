@@ -82,7 +82,7 @@ class BinaryButton(tk.Button):
         self._active    = 0
 
         super().__init__(parent, command = self._toggle, **kwargs)
-        self._update()
+        self.config(relief="raised", bg=gmc.red_off, text=self._states[self._active])
     def _toggle(self):
         self._active ^= 1
         self._update()
