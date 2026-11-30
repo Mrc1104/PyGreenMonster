@@ -1,7 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
-from enum import IntEnum
 from abc import ABC, abstractmethod
 import GUI.utils as u
 import GUI.Colors as gmc
@@ -10,6 +9,7 @@ import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
 from GUI.tabs.gm_bmw_diag import *
 from GUI.tabs.gm_timer import *
+from GUI.tabs.gm_bmw_sup import SuperCycle
 
 from collections import UserDict
 
@@ -45,39 +45,6 @@ class CoilFieldMap(UserDict):
         if coil_id not in self._by_id:
             raise KeyError(f"No coil found with ID: {coil_id}")
         return self._by_id[coil_id]
-class SuperCycle:
-    def SuperCycleStatus(IntEnum):
-        DISABLED = 0
-        CONFIG   = 1
-        PRIMED   = 2
-        NOTREADY = 3
-        RUNNING  = 4
-        WAITING  = 5
-    def __init__(self, sender:BMWMsgSender):
-        self._sender = sender
-        self._state  = SuperCycleStatus.DISABLED
-        self._active_coils = {} # Coil : Ready {True:False} map
-    def IsConfigurable(self) -> bool:
-        return self._state == SuperCycleStatus.CONFIG
-
-    def SetActiveCoil(self, coil: bmw.BMWCoils):
-        if self.IsConfigurable():
-            return
-        self._active_coils[coil] = False
-
-    def PrimeStart(self):
-        self._state  = SuperCycleStatus.NOTREADY
-        for coil, ready in self.active_coils:
-            self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Enable)
-        # Do Enable Stuff
-    def Start(self):
-        # do start studd
-    def Disable(self):
-        # Do disable stuff
-        self._state  = bmw.TriggerState.Disable
-        for coil, _ in self.active_coils:
-            self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Disable)
-        self._active_coils.clear()
 
 class LockableButton(tk.Button, ABC):
     def __init__(self, parent, **kwargs):
@@ -290,8 +257,12 @@ class BeamMod(BaseTab):
      self.CoilManager = bmw.BeamModCoils()
      self.sender = bmw.BMWMsgSender()
      self.receiver = bmw.BMWMsgReceiver()
+     self._super_cycle = SuperCycle(self.sender, lambda msg: self.AddMsgToBox(msg))
+     # Tmp Debug code
+     #for coil in self.CoilManager:
+        #self.coil_fields[coil] = True
 
-     #self.CreateCoilPanel(tab)
+     self.CreateCoilPanel(tab)
      self._super_cycle_diag = SuperCycleDialog(tab, self)
      self.CreateNotebookPanels(tab)
      self.CheckForMsg()
@@ -378,24 +349,28 @@ class BeamMod(BaseTab):
       self.sup_cyc_timer.Start()
 
   def StartSuperCycle(self):
-      for coil in self.CoilManager:
-        self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Disable)
-
+      #for coil in self.CoilManager:
+        #self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Disable)
       # Send Stuff to Coil
-      coil_data = []
+      ncoil_active = 0
+      duration     = 0
+      self._super_cycle.EnterConfig()
       for p in self.previews:
           curr = p.Current()
           if curr is not None:
+              ncoil_active += 1
               coil_id, entry = curr
-              coil_data.append((coil_id, entry.GetAmp(), entry.GetDur()))
-      if coil_data is None:
-        self.AddMsgToBox("Error:No Coils Selectect for Super Cycle")
+              coil = self.coil_fields.GetCoil(coil_id)
+              amp  = entry.GetAmp()
+              duration = max(entry.GetDur(), duration)
+              self._super_cycle.AddActiveCoil(coil)
+              self._super_cycle.SetAmplitude(coil, amp)
+
+      self._super_cycle.SetCycleDur(duration)
+      if ncoil_active == 0:
+        self._super_cycle.Disable()
+        self.AddMsgToBox("Error: No Coils Selectect for Super Cycle")
         return
-      duration = 0
-      for coil_id, amp, dur in coil_data:
-        coil = self.coil_fields.GetCoil(coil_id)
-        self.sender(coil, bmw.BMWSubSys.AMPL, amp)
-        duration = max(duration, dur)
       self.RunSuperCycle(duration)
 
       # I want to wait for a response before setting
@@ -472,6 +447,7 @@ class BeamMod(BaseTab):
               self.AddMsgToBox("COMMAND MSG handling not implemented")
           case bmw.BMWMsgType.UPDATE:
               self.coil_fields[coil].Update(msg_sys, content)
+              self._super_cycle.HandleBMWMsg(coil, msg_sys, content)
           case bmw.BMWMsgType.ERROR:
               #self.AddMsgToBox("ERROR MSG handling not implemented")
               pass

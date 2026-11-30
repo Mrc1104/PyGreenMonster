@@ -6,15 +6,17 @@
 #include "Waveforms.h"
 #include "GlobalEnable.h"
 #include "BMWMessages.h"
+#include "InterruptThread.h"
 #include <string>
 #include <iostream>
 #include <thread>
 #include <chrono>
+#include "Receiver.h"
+#include "Sender.h"
 
 constexpr unsigned conn_wait = 500;
 
 using namespace BMW;
-
 
 void usage(char const* exe)
 {
@@ -46,10 +48,10 @@ void print_section_header(const char* text)
   printf("############################################################\n");
 }
 
-Amplitude GetAmplitude(int wave = 0) {
-	if(wave == 0) return Amplitude(nullptr, Sender<BMWMsg>(), AmplitudeBounds::Types::SineBounds);
-	if(wave == 1) return Amplitude(nullptr, Sender<BMWMsg>(), AmplitudeBounds::Types::RampBounds);
-	else return Amplitude(nullptr, Sender<BMWMsg>(), AmplitudeBounds::Types::EnergyBounds);
+Amplitude GetAmplitude(int wave , Sender<BMWMsg> sender) {
+	if(wave == 0) return Amplitude(nullptr, sender, AmplitudeBounds::Types::SineBounds);
+	if(wave == 1) return Amplitude(nullptr, sender, AmplitudeBounds::Types::RampBounds);
+	else return Amplitude(nullptr, sender, AmplitudeBounds::Types::EnergyBounds);
 }
 int main(int argc, char** argv)
 {
@@ -74,31 +76,37 @@ int main(int argc, char** argv)
 		std::cout << "Failed to Enable Beam Mod. Exiting\n";
 		return 0;
 	}
+	Receiver<BMWMsg> tx{};
+	Sender<BMWMsg> sender = tx;
+	auto worker_  = InterruptThread([&tx]{
+		while(true) {
+			auto msg = tx.wait_and_pop();
+			PrintBMWMsg(&msg);
+			DeleteBMWMessage(&msg);
+		}
+	});
+
 
 
 	print_section_header("Check Coil Status");
-	State state(nullptr, Sender<BMWMsg>());
+	State state(nullptr, sender);
 	state.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
-	std::cout << "Coil Conn Status = " << state.GetConnStatus() << '\n';
-	std::cout << "Coil Status = "      << stringify(state.GetStatus()) << '\n';
 
 
 	print_section_header("Modify Coil Cycles");
-	auto ampl = GetAmplitude(wave);
+	auto ampl = GetAmplitude(wave, sender);
 	ampl.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
-	auto curr_value = ampl.GetRemote().value_or(-1);
-	std::cout << "Current Value = " <<  curr_value << '\n';
+	do{	
+		std::cout << "Press 'q' to quit\n";
+		ampl.GetRemote();
+		ampl.Broadcast(targ);
+		targ += targ;
+		std::this_thread::sleep_for(std::chrono::milliseconds(250));
+	} while(getchar() != 'q');
+	worker_.interrupt();
 
-	if(ampl.SetAndBroadcast(targ)) {
-		std::cout << "Set Amplitude succeeded\n";
-		std::cout << "New Value = " << ampl.GetRemote().value_or(-1) << '\n';
-	} else {
-		std::cout << "Set Amplitude failed\n";
-	} 
-
-	ampl.SetAndBroadcast(curr_value);
 	print_section_header("Disable Master Switch");
 	if( master.Disable() == false ) {
 		std::cout << "Failed to Disable Beam Mod. Exiting\n";

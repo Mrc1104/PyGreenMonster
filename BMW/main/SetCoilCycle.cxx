@@ -10,6 +10,9 @@
 #include <iostream>
 #include <thread>
 #include <chrono>
+#include "Receiver.h"
+#include "Sender.h"
+#include "InterruptThread.h"
 
 constexpr unsigned conn_wait = 500;
 
@@ -67,30 +70,36 @@ int main(int argc, char** argv)
 		return 0;
 	}
 
+	Receiver<BMWMsg> tx{};
+	Sender<BMWMsg> sender = tx;
+	auto worker_  = InterruptThread([&tx]{
+		while(true) {
+			auto msg = tx.wait_and_pop();
+			PrintBMWMsg(&msg);
+			DeleteBMWMessage(&msg);
+		}
+	});
 
 	print_section_header("Check Coil Status");
-	State state(nullptr, Sender<BMWMsg>());
+	State state(nullptr,sender); 
+
 	state.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
-	std::cout << "Coil Conn Status = " << state.GetConnStatus() << '\n';
-	std::cout << "Coil Status = "      << stringify(state.GetStatus()) << '\n';
 
 
 	print_section_header("Modify Coil Cycles");
-	Cycles cycle(nullptr, Sender<BMWMsg>());
+	Cycles cycle(nullptr,sender); 
 	cycle.Attach(coil);
 	std::this_thread::sleep_for(std::chrono::milliseconds(conn_wait));
-	auto curr_value = cycle.GetRemote().value_or(-1);
-	std::cout << "Current Value = " <<  curr_value << '\n';
 
-	if(cycle.SetAndBroadcast(targ_cycles)) {
-		std::cout << "Set Cycles succeeded\n";
-		std::cout << "New Value = " << cycle.GetRemote().value_or(-1) << '\n';
-	} else {
-		std::cout << "Set Cycles failed\n";
-	} 
+	do{	
+		std::cout << "Press 'q' to quit\n";
+		cycle.GetRemote();
+		cycle.Broadcast(targ_cycles);
+		std::this_thread::sleep_for(std::chrono::milliseconds(250));
+	} while(getchar() != 'q');
+	worker_.interrupt();
 
-	cycle.SetAndBroadcast(curr_value);
 	print_section_header("Disable Master Switch");
 	if( master.Disable() == false ) {
 		std::cout << "Failed to Disable Beam Mod. Exiting\n";

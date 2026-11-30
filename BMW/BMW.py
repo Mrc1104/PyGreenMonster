@@ -40,6 +40,7 @@ class BMWMsgType(IntEnum):
     COMMAND = 1
     UPDATE  = 2
     ERROR   = 3
+    ACK     = 4
 class BMWSubSys(IntEnum):
     FREQ = 0
     AMPL = 1
@@ -73,16 +74,16 @@ CreateListOfCoils = wrap_function(BMWLib, "CreateListOfHallACoils", OpaquePointe
 DeleteListOfCoils = wrap_function(BMWLib, "DestroyListOfCoils"    , None           , [OpaquePointer, ctypes.c_size_t] )
 GetCoilMemSize    = wrap_function(BMWLib, "GetCoilMemSize"        , ctypes.c_size_t, None                             )
 
-SetCoilAmplitude  = wrap_function(BMWLib, "SetBMWAmplitude"      , ctypes.c_bool  , [OpaquePointer, ctypes.c_double] )
-SetCoilWaveType   = wrap_function(BMWLib, "SetBMWWave"           , ctypes.c_bool  , [OpaquePointer, ctypes.c_int]     )
-SetCoilFrequency  = wrap_function(BMWLib, "SetBMWFrequency"      , ctypes.c_bool  , [OpaquePointer, ctypes.c_double]  )
-SetCoilCycles     = wrap_function(BMWLib, "SetBMWCycles"         , ctypes.c_bool  , [OpaquePointer, ctypes.c_int]     )
-SetCoilTrigger    = wrap_function(BMWLib, "SetBMWTrigger"        , ctypes.c_bool  , [OpaquePointer, ctypes.c_int]     )
+#SetCoilAmplitude  = wrap_function(BMWLib, "SetBMWAmplitude"      , ctypes.c_bool  , [OpaquePointer, ctypes.c_double] )
+#SetCoilWaveType   = wrap_function(BMWLib, "SetBMWWave"           , ctypes.c_bool  , [OpaquePointer, ctypes.c_int]     )
+#SetCoilFrequency  = wrap_function(BMWLib, "SetBMWFrequency"      , ctypes.c_bool  , [OpaquePointer, ctypes.c_double]  )
+#SetCoilCycles     = wrap_function(BMWLib, "SetBMWCycles"         , ctypes.c_bool  , [OpaquePointer, ctypes.c_int]     )
+#SetCoilTrigger    = wrap_function(BMWLib, "SetBMWTrigger"        , ctypes.c_bool  , [OpaquePointer, ctypes.c_int]     )
 
 GetCoilName       = wrap_function(BMWLib, "GetCoilName"           , ctypes.c_char_p, [OpaquePointer]                  )
 GetCoilId         = wrap_function(BMWLib, "GetCoilId"             , ctypes.c_int   , [OpaquePointer]                  )
 GetCoilType       = wrap_function(BMWLib, "GetModType"            , ctypes.c_int   , [OpaquePointer]                  )
-GetCoilStatus     = wrap_function(BMWLib, "GetStatus"             , ctypes.c_int   , [OpaquePointer]                  )
+#GetCoilStatus     = wrap_function(BMWLib, "GetStatus"             , ctypes.c_int   , [OpaquePointer]                  )
 
 #EnableBeamMod     = wrap_function(BMWLib, "EnableBeamMod"         , ctypes.c_bool  , None                             )
 #DisableBeamMod    = wrap_function(BMWLib, "DisableBeamMod"        , ctypes.c_bool  , None                             )
