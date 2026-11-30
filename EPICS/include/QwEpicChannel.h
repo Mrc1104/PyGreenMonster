@@ -4,6 +4,7 @@
 #include <mutex>
 #include <memory>
 #include <future>
+#include <functional>
 #include <cadef.h>
 #include <stdexcept>
 #include "QwEpicTypeTraits.h"
@@ -163,6 +164,15 @@ public:
 	 */
 	template<typename T>
 	std::future<void> PutAsync(T&& value);
+	/**
+	 *@brief Primitive Async Write Method
+	 *@tparam T Standard C++ type that has a corresponding EPICS type
+	 *          (see QwEpicsTypeTraits)
+	 *@tparam Callback User-Specified Callback for write-acknowledgement
+	 *        Callback is of the form std::function<void(int status)>
+	 */
+	template<typename T>
+	void PutAsync(T&& value, std::function<void(int status)> callback);
 private:
 
 	/**
@@ -209,6 +219,27 @@ private:
 		void const* GetValuePtr() const noexcept;
 
 	};
+	/**
+	 *@class Async Write Request Context with Callback
+	 *brief Encapsulates the Async Put callback logic. Uses user-defined callback
+	 */
+	template<typename T>
+	class PutCallbackContext : public AsyncContextBase
+	{
+	public:
+		using Callback = std::function<void(int status)>;
+
+	private:
+		Callback callback;
+		T data;
+
+	public:
+		template<typename ...Args>
+		PutCallbackContext(Callback cb, Args&&... args);
+		void Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr) override;
+		void const* GetValuePtr() const noexcept;
+	};
+
 
 	/**
 	 *@class Async Monitor Context
@@ -274,7 +305,11 @@ std::future<T> EpicChannel::GetAsync()
 		int result;
 		{	
 			std::lock_guard<std::mutex> lk(io_mut);
-			result = ::ca_get_callback(dbr_type, chan, &EpicChannel::async_get_callback, context.get());
+			result = ::ca_get_callback(
+					dbr_type,
+					chan,
+					&EpicChannel::async_get_callback,
+					static_cast<AsyncContextBase*>( context.get() ));
 		}
 		if(result != ECA_NORMAL) {
 			throw std::runtime_error("Async Read Error: " + std::string(::ca_message(result)));
@@ -305,7 +340,12 @@ std::future<void> EpicChannel::PutAsync(T&& value)
 		int result;
 		{	
 			std::lock_guard<std::mutex> lk(io_mut);
-			result = ::ca_put_callback(dbr_type, chan, context->GetValuePtr(), &EpicChannel::async_put_callback, context.get());
+			result = ::ca_put_callback(
+					dbr_type,
+					chan,
+					context->GetValuePtr(),
+					&EpicChannel::async_put_callback,
+					static_cast<AsyncContextBase*>( context.get() ));
 		}
 		if(result != ECA_NORMAL) {
 			throw std::runtime_error("Async Write Error: " + std::string(::ca_message(result)));
@@ -318,6 +358,40 @@ std::future<void> EpicChannel::PutAsync(T&& value)
 	}
 	return future;
 }
+
+template<typename T>
+void EpicChannel::PutAsync(T&& value, std::function<void(int status)> callback)
+{
+	using decay_type = std::decay_t<T>;
+	static_assert(is_epic_supported<decay_type>::value,
+			"EpicChannel::PutAsync is limited to EPICS Supported Types");
+	constexpr ::chtype dbr_type = EpicsTypeTraits<decay_type>::dbr_type;
+	auto context = std::make_unique<PutRequestContext<decay_type>>(
+			std::forward<T>(value),
+			std::move(callback));
+	if(!is_conn.load()) {
+		context->Fulfill(ECA_DISCONN, dbr_type, nullptr);
+		return;
+	}
+	int result;
+	{	
+		std::lock_guard<std::mutex> lk(io_mut);
+		result = ::ca_put_callback(
+				dbr_type,
+				chan,
+				context->GetValuePtr(),
+				&EpicChannel::async_put_callback,
+				static_cast<AsyncContextBase*>( context.get() ));
+	}
+	if (result != ECA_NORMAL) {
+		context->Fulfill(result, dbr_type, nullptr);
+		return;
+	}
+	context.release();
+	::ca_flush_io();
+
+}
+
 
 template<typename T>
 std::future<T> EpicChannel::GetRequestContext<T>::GetFuture() { return promise.get_future(); }
@@ -378,6 +452,23 @@ void EpicChannel::PutRequestContext<T>::SetException(std::exception_ptr except)
 {
 	promise.set_exception(except);
 }
+
+template<typename T> template<typename ...Args>
+EpicChannel::PutCallbackContext<T>::PutCallbackContext(Callback cb, Args&&... args)
+: callback(cb)
+, data(std::forward<Args>(args)...)
+{}
+
+template<typename T>
+void EpicChannel::PutCallbackContext<T>::Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr)
+{
+	if(callback) {
+		callback(status);
+	}
+}
+
+template<typename T>
+void const* EpicChannel::PutCallbackContext<T>::GetValuePtr() const noexcept { return EpicsTypeTraits<T>::get_ptr(data); }
 
 template <typename T>
 void EpicChannel::StartMonitoring(EPICSObserver<T>* observer) noexcept
