@@ -2,6 +2,8 @@
 #include "QwEpicHandler.h"
 #include "QwEpicChannel.h"
 #include "QwObserver.h"
+#include "BMWMessages.h"
+
 #include <string>
 #include <string_view>
 
@@ -13,19 +15,31 @@ namespace BMW
 	class BMWEpics : public EPICSObserver<T>
 	{
 		EpicChannel* channel_{nullptr};
+		virtual void WriteAcknowledgement(int status, T data) = 0;
 	public:
 		BMWEpics() = default;
-		~BMWEpics();
+		virtual ~BMWEpics();
 		BMWEpics(BMWEpics const& other) noexcept;
 		BMWEpics& operator=(BMWEpics const& other) noexcept;
 		BMWEpics(BMWEpics&&) = delete;
 		BMWEpics& operator=(BMWEpics&&) = delete;
 
+		void Broadcast(T const& data);
 		virtual void Update(T const& data) = 0;
 
 		EpicChannel* GetChannel() const;
 		void AttachChannel(const char* pv);
 	};
+
+	template<typename T>
+	void BMWEpics<T>::Broadcast(T const& data)
+	{
+		if(channel_) {
+			channel_->PutAsync(data, [this, data](int status){
+				this->WriteAcknowledgement(status, data);
+			});
+		}
+	}
 
 	template<typename T>
 	BMWEpics<T>::~BMWEpics()
