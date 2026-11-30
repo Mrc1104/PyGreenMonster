@@ -35,13 +35,13 @@ CreateStrMsg = wrap_function(ThQueueLib, "CreateStrMsg", Message, [ctypes.c_char
 DeleteMsg    = wrap_function(ThQueueLib, "DeleteMessage", None  , [ctypes.POINTER(Message)])
 
 def ParseMsg(msg: Message):
-    type = MessageType(msg.msg_type)
-    if type == MessageType.INT:
-        return int(msg.msg.int_msg)
-    elif type == MessageType.DOUBLE:
-        return float(msg.msg.dbl_msg)
-    elif type == MessageType.STRING:
-        return msg.msg.str_msg.decode("utf-8") if msg.msg.str_msg else ""
-    else:
-        raise ValueError(f"Unknown MessageType: {msg.msg_type}")
+    match MessageType(msg.msg_type):
+        case MessageType.INT:
+            return int(msg.msg.int_msg)
+        case MessageType.DOUBLE:
+            return float(msg.msg.dbl_msg)
+        case MessageType.STRING:
+            return msg.msg.str_msg.decode("utf-8") if msg.msg.str_msg else ""
+        case _:
+            raise ValueError(f"Unknown MessageType: {msg.msg_type}")
 
