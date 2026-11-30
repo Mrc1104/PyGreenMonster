@@ -108,17 +108,16 @@ class BMWMsgSender(OpaquePointer):
         SendMsg(self._sender, ctypes.byref(msg))
         return
     def _CreateMsgPayload(self, val):
-        match val:
-            case int():
-                payload = Msg.CreateIntMsg(val)
-            case float():
-                payload = Msg.CreateDblMsg(val)
-            case str():
-                payload = Msg.CreateStrMsg(val.encode('utf-8'))
-            case bytes():
-                payload = Msg.CreateStrMsg(val)
-            case _:
-                raise TypeError(f"Unsupported payload type for SendRequestMsg: {type(val).__name__}")
+        if isinstance(val, int):
+            payload = Msg.CreateIntMsg(val)
+        elif isinstance(val, float):
+            payload = Msg.CreateDblMsg(val)
+        elif isinstance(val, str):
+            payload = Msg.CreateStrMsg(val.encode('utf-8'))
+        elif isinstance(val, bytes):
+            payload = Msg.CreateStrMsg(val)
+        else:
+            raise TypeError(f"Unsupported payload type for SendRequestMsg: {type(val).__name__}")
         return payload
     def SendRequestMsg(self, coil : BMWCoils, subsys : bmw.BMWSubSys, val):
         self._Send( CreateMsg(coil, BMWMsgType.REQUEST, subsys, self._CreateMsgPayload(val)) )

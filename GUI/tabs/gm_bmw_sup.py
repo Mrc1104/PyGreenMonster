@@ -80,17 +80,16 @@ class SuperCycle:
     def HandleBMWMsg(self, coil: bmw.BMWCoils, sys: BMWSubSys, val):
         if coil is None or coil not in self._active_coils:
             return
-        match sys:
-            case bmw.BMWSubSys.TRIG:
-                if bmw.TriggerState(val) == bmw.TriggerState.Enable:
-                    self.SetTrigger(coil)
-            case bmw.BMWSubSys.AMPL:
-                if val == self._active_coils[coil].GetAmp():
-                    self.LockAmplitude(coil)
-                else:
-                    self._SendMsgToBox(f"Super Cycle: {coil.GetName()} received a different amplitude ({val}) than requested ({self._active_coils[coil].GetAmp()})!")
-            case _:
-                pass
+        if sys == bmw.BMWSubSys.TRIG:
+            if bmw.TriggerState(val) == bmw.TriggerState.Enable:
+                self.SetTrigger(coil)
+        elif sys == bmw.BMWSubSys.AMPL:
+            if val == self._active_coils[coil].GetAmp():
+                self.LockAmplitude(coil)
+            else:
+                self._SendMsgToBox(f"Super Cycle: {coil.GetName()} received a different amplitude ({val}) than requested ({self._active_coils[coil].GetAmp()})!")
+        else:
+            pass
 
     def IsConfigurable(self) -> bool:
         return self._state == SuperCycleState.CONFIG
