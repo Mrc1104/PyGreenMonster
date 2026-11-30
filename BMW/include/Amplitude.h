@@ -11,6 +11,7 @@
 #include "BMWMessages.h"
 #include "BMWEpics.h"
 
+
 enum BMWUnits
 {
 	V = 0,
@@ -68,18 +69,14 @@ namespace BMW {
 		void SetEnergyBounds();
 
 		void Attach(std::string_view pv);
-		void Set(dataType input);
-		bool Broadcast();
-		bool SetAndBroadcast(dataType input);
-		dataType Get() const;
-		std::optional<dataType> GetRemote();
-
 		void Update(dataType const& data);
 	private:
+		void WriteAcknowledgement(int status, dataType data) override;
+		void ReadAcknowledgement(int status, dataType data) override;
+		dataType Validate(dataType const& data) override;
+
 		Coil* parent_;
 		Sender<BMWMsg> sender_;
 		AmplitudeBounds bounds_;
-		AtomicEpicsType<dataType> value_;
-
 	};
 };

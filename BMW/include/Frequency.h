@@ -2,7 +2,6 @@
 
 #include "QwEpicChannel.h"
 #include <string_view>
-#include <optional>
 
 #include "Sender.h"
 #include "BMWMessages.h"
@@ -24,16 +23,13 @@ namespace BMW {
 		Frequency(Frequency const& other);
 
 		void Attach(std::string_view pv);
-		void Set(dataType input);
-		bool SetAndBroadcast(dataType input);
-		bool Broadcast();
-		dataType Get() const;
-		std::optional<int> GetRemote();
-
 		void Update(int const& data) override;
 	private:
+		void WriteAcknowledgement(int status, dataType data) override;
+		void ReadAcknowledgement(int status, dataType data) override;
+		dataType Validate(dataType const& data) override;
+
 		Coil* parent_;
 		Sender<BMWMsg> sender_;
-		AtomicEpicsType<dataType> value_; // Units: [Hz]
 	};
 };

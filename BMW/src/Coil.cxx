@@ -33,172 +33,118 @@ bool Coil::isEnergyModulator() const
 	return meta_.mod_ == Modtype::BMWEnergy;
 }
 
-bool Coil::SetAmplitude(double const input)
+void Coil::SetAmplitude(double const input)
 {
-	return ampl_.SetAndBroadcast(input);
+	ampl_.Broadcast(input);
 }
 
-bool Coil::SetWave(WaveformType const input)
+void Coil::SetWave(WaveformType const input)
 {
 	// Energy Amp is indifferent to wave type
 	if( !isEnergyModulator() ) {
-		auto amp = ampl_.Get();
 		if(input == WaveformType::Sine) ampl_.SetSineBounds();
 		else ampl_.SetRampBounds();
-		return wave_.SetAndBroadcast(input) and ampl_.SetAndBroadcast(amp);
+		return wave_.Broadcast(input);
 	}
-	return wave_.SetAndBroadcast(input);
+	return wave_.Broadcast(input);
 }
 
-bool Coil::SetFrequency(double const input)
+void Coil::SetFrequency(double const input)
 {
-	return freq_.SetAndBroadcast(input);
+	freq_.Broadcast(input);
 }
 
-bool Coil::SetCycles(std::size_t const input)
+void Coil::SetCycles(std::size_t const input)
 {
-	return cycles_.SetAndBroadcast(input);
+	cycles_.Broadcast(input);
 }
 
-bool Coil::SetTriggerState(TrigState const state)
+void Coil::SetTriggerState(TrigState const state)
 {
-
-	return trig_.SetAndBroadcast(state);
+	trig_.Broadcast(state);
 }
 
-
-
-bool Coil::SetAmplitude(Message& msg)
+void Coil::SetAmplitude(Message& msg)
 {
-	bool success = true;
 	switch(msg.type) {
 		case MessageType::Double:
 			SetAmplitude(msg.payload.dbl_msg);
 			break;
 		default:
-			success = false;
+ 			sender_.send(CreateBMWMessage(this, BMWMsgtype::Error, Ampl, CreateMessage("Invalid Data Type")));
 	}
-	return success;
 }
-bool Coil::SetWave(Message& msg)
+void Coil::SetWave(Message& msg)
 {
-	bool success = true;
 	switch(msg.type) {
 		case MessageType::Int:
 			SetWave(WaveformType(msg.payload.int_msg));
 			break;
 		default:
-			success = false;
+ 			sender_.send(CreateBMWMessage(this, BMWMsgtype::Error, Wave, CreateMessage("Invalid Data Type")));
 	}
-	return success;
 }
-bool Coil::SetFrequency(Message& msg)
+void Coil::SetFrequency(Message& msg)
 {
-	bool success = true;
 	switch(msg.type) {
 		case MessageType::Int:
 			SetFrequency(msg.payload.int_msg);
 			break;
 		default:
-			success = false;
+ 			sender_.send(CreateBMWMessage(this, BMWMsgtype::Error, Freq, CreateMessage("Invalid Data Type")));
 	}
-	return success;
 }
-bool Coil::SetCycles(Message& msg)
+void Coil::SetCycles(Message& msg)
 {
-	bool success = true;
 	switch(msg.type) {
 		case MessageType::Int:
 			SetCycles(msg.payload.int_msg);
 			break;
 		default:
-			success = false;
+ 			sender_.send(CreateBMWMessage(this, BMWMsgtype::Error, Cycl, CreateMessage("Invalid Data Type")));
 	}
-	return success;
 }
 
-bool Coil::SetTriggerState(Message& msg)
+void Coil::SetTriggerState(Message& msg)
 {
-	bool success = true;
 	switch(msg.type) {
 		case MessageType::Int:
 			SetTriggerState(TrigState(msg.payload.int_msg));
 			break;
 		default:
-			success = false;
+ 			sender_.send(CreateBMWMessage(this, BMWMsgtype::Error, Trig, CreateMessage("Invalid Data Type")));
+
 	}
-	return success;
 }
 
-
-
-
-
-bool Coil::RequestAmplitude()
+void Coil::RequestAmplitude()
 {
-	auto opt = ampl_.GetRemote();	
-	if( opt ) {
- 		sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Ampl, CreateMessage(*opt)));
-		return true;
-	}
- 	sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Erro, CreateMessage("Could not access Ampl remote")));
-	return false;
+	ampl_.GetRemote();	
 }
 
-bool Coil::RequestWave()
+void Coil::RequestWave()
 {
-	auto opt = wave_.GetRemote();	
-	if( opt ) {
- 		sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Wave, CreateMessage(*opt)));
-		return true;
-	}
- 	sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Erro, CreateMessage("Could not access Waveform remote")));
-	return false;
+	wave_.GetRemote();	
 }
-bool Coil::RequestFrequency()
+void Coil::RequestFrequency()
 {
-	auto opt = freq_.GetRemote();	
-	if( opt ) {
- 		sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Freq, CreateMessage(*opt)));
-		return true;
-	}
- 	sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Erro, CreateMessage("Could not access Frequency remote")));
-	return false;
+	freq_.GetRemote();	
 }
-bool Coil::RequestCycles()
+void Coil::RequestCycles()
 {
-	auto opt = cycles_.GetRemote();	
-	if( opt ) {
- 		sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Cycl, CreateMessage(*opt)));
-		return true;
-	}
- 	sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Erro, CreateMessage("Could not access Cycle remote")));
-	return false;
+	cycles_.GetRemote();
 }
-bool Coil::RequestTriggerState()
+void Coil::RequestTriggerState()
 {
-	auto opt = cycles_.GetRemote();	
-	if( opt ) {
- 		sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Trig, CreateMessage(*opt)));
-		return true;
-	}
- 	sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Erro, CreateMessage("Could not access Trigger remote")));
-	return false;
+	trig_.GetRemote();	
 }
 
-bool Coil::RequestStatus()
+void Coil::RequestStatus()
 {
-	auto opt = state_.GetRemote();	
-	if( opt ) {
- 		sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Stat, CreateMessage(*opt)));
-		return true;
-	}
- 	sender_.send(CreateBMWMessage(this, BMWMsgtype::Update, BMWMsgSubSys::Erro, CreateMessage("Could not access Trigger remote")));
-	return false;
+	state_.GetRemote();	
 }
 
 
 const char* Coil::GetName() const { return meta_.name_.Get(); }
 int Coil::GetID()           const { return meta_.id_.Get();   }
 Modtype Coil::GetModType()  const { return meta_.mod_;  }
-Status Coil::GetStatus()    const { return state_.GetStatus();}

@@ -3,6 +3,7 @@
 #include <string>
 #include "Coil.h"
 #include "QwEpicHandler.h"
+#include "ErrorHandling.h"
 
 using namespace BMW;
 Status BMW::convertToStatus(int input)
@@ -34,8 +35,7 @@ std::string BMW::stringify(Status status)
 State::State(Coil* coil, Sender<BMWMsg> sender)
 : BMWEpics()
 , parent_{coil}
-, sender_{sender}
-, status_{static_cast<int>(Status::Off)} {}
+, sender_{sender} {}
 
 State::~State()
 {
@@ -46,9 +46,7 @@ State::State(State const& other)
 : BMWEpics(other)
 , parent_(other.parent_)
 , sender_(other.sender_)
-{
-	status_.Store(other.status_.Load());
-}
+{ }
 
 void State::Attach(std::string_view pv)
 {
@@ -56,24 +54,33 @@ void State::Attach(std::string_view pv)
 }
 
 
-Status State::GetStatus() const { return convertToStatus(status_.Load()); }
-bool State::GetConnStatus() const { return GetChannel()->isConnected(); }
 void State::Update(int const& data)
 {
-	status_.Store(data);
  	sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Stat, CreateMessage(data)));
 }
 
-std::optional<int> State::GetRemote()
+void State::WriteAcknowledgement(int status, dataType data)
 {
-	if(!GetChannel()) return std::nullopt;
-	try {
-		auto fut = GetChannel()->GetAsync<int>();
-		return std::optional<int>{fut.get()};
-	} catch(std::runtime_error const& e) {
-		std::string err_msg = "Error Getting Status: " + std::string(e.what());
- 		sender_.send(CreateBMWMessage(parent_, Error, Stat, CreateMessage(err_msg.c_str())));
-
-		return std::nullopt;
+	AsyncCallbackHandler(parent_, sender_, Stat, status, data, "Write Ack: ");
+}
+void State::ReadAcknowledgement(int status, dataType data)
+{
+	AsyncCallbackHandler(parent_, sender_, Stat, status, data, "Read Ack: ");
+}
+State::dataType State::Validate(dataType const& data)
+{
+	Status stat = static_cast<Status>(data);
+	switch( stat ) {
+		case Status::Off:     break;
+		case Status::Config:  break;
+		case Status::Trigger: break;
+		case Status::Test:    break;
+		case Status::Unknown: [[fallthrough]]
+		default:
+ 			sender_.send(
+					CreateBMWMessage(parent_, Error, Stat, CreateMessage("Unknown Beam Mod State Requested. Setting to OFF"))
+			);
+			stat = Status::Off;
 	}
+	return static_cast<dataType>( stat );
 }

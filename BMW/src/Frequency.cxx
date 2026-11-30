@@ -1,71 +1,40 @@
 #include "Frequency.h"
 #include "QwEpicHandler.h"
 #include <algorithm>
+#include "ErrorHandling.h"
 using namespace BMW;
 
 Frequency::Frequency(Coil* coil, Sender<BMWMsg> sender)
 : BMWEpics()
 , parent_{coil}
 , sender_{sender}
-, value_{lower_bound_}
 { }
 
 Frequency::Frequency(Frequency const& other)
 : BMWEpics(other)
 , parent_(other.parent_)
-, sender_(other.sender_)
-{
-	value_.Store( other.value_.Load() );
-}
-void Frequency::Set(dataType input) {
+, sender_(other.sender_) { }
 
-	value_.Store( std::clamp(input, lower_bound_, upper_bound_) );
+void Frequency::WriteAcknowledgement(int status, dataType data)
+{
+	AsyncCallbackHandler(parent_, sender_, Freq, status, data, "Write Ack: ");
 }
 
-bool Frequency::SetAndBroadcast(dataType input)
+void Frequency::ReadAcknowledgement(int status, dataType data)
 {
-	Set(input);
-	return Broadcast();
+	AsyncCallbackHandler(parent_, sender_, Freq, status, data, "Read Ack: ");
 }
-bool Frequency::Broadcast()
+Frequency::dataType Frequency::Validate(dataType const& data)
 {
-	if(!GetChannel()) {
-		return false;
-	}
-	auto fut = GetChannel()->PutAsync(Get());
-	try {
-		fut.get();
-	} catch(std::runtime_error const& e) {
-		std::string err_msg = "Error Setting Frequency: "  + std::string( e.what() );
- 		sender_.send(CreateBMWMessage(parent_, Error, Freq, CreateMessage(err_msg.c_str())));
-		return false;
-	}
-	// TODO: Send to Remex
-	return true;
+	return std::clamp(data, lower_bound_, upper_bound_);
 }
-
-Frequency::dataType BMW::Frequency::Get() const { return value_.Load(); }
 
 void Frequency::Attach(std::string_view pv)
 {
 	AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str());
 }
 
-std::optional<int> Frequency::GetRemote()
-{
-	if(!GetChannel()) return std::nullopt;
-	try {
-		auto fut = GetChannel()->GetAsync<int>();
-		return std::optional<int>{fut.get()};
-	} catch(std::runtime_error const& e) {
-		std::string err_msg = "Error Reading Remote Frequency: "  + std::string( e.what() );
- 		sender_.send(CreateBMWMessage(parent_, Error, Freq, CreateMessage(err_msg.c_str())));
-		return std::nullopt;
-	}
-}
-
 void Frequency::Update(int const& data)
 {
-	value_.Store(data);
  	sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Freq, CreateMessage(data)));
 }

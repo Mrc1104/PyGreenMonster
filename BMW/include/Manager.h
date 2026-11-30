@@ -43,9 +43,9 @@ namespace BMW
 		// Worker thread
 		InterruptThread worker_;
 
-		bool HandleMsg(BMWMsg& msg);
-		bool HandleRequestMsg(BMWMsg& msg);
-		bool HandleUpdateMsg(BMWMsg& msg);
+		void HandleMsg(BMWMsg& msg);
+		void HandleRequestMsg(BMWMsg& msg);
+		void HandleUpdateMsg(BMWMsg& msg);
 
 		bool CheckMsgHealth(BMWMsg& msg);
 

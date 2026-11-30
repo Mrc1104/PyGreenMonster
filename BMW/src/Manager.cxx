@@ -19,8 +19,7 @@ Manager::Manager()
 		while(true) {
 			i++;
 			auto msg = this->incoming_.wait_and_pop();
-			if( HandleMsg(msg) == false )
- 				sender_.send(CreateBMWMessage(msg.coil, Error, Erro, CreateMessage("Failed to Handle Msg")));
+			HandleMsg(msg);
 			DeleteBMWMessage(&msg);
 		}
 	});
@@ -84,21 +83,19 @@ Coil* Manager::GetListofCoils(std::size_t& size)
 	return mem_coils_.GetListofCoils(size);
 }
 
-bool Manager::HandleMsg(BMWMsg& msg)
+void Manager::HandleMsg(BMWMsg& msg)
 {
 	// PrintBMWMsg(&msg);
-	int status = true;
 	switch(msg.msg_type) {
 		case BMWMsgtype::Request:
-			status = HandleRequestMsg(msg);
+			HandleRequestMsg(msg);
 			break;
 		case BMWMsgtype::Command:
 			break;
 		case BMWMsgtype::Update:
-			status = HandleUpdateMsg(msg);
+			HandleUpdateMsg(msg);
 			break;
 	}
-	return status;
 }
 
 bool Manager::CheckMsgHealth(BMWMsg& msg)
@@ -110,69 +107,64 @@ bool Manager::CheckMsgHealth(BMWMsg& msg)
 	}
 	return healthy;
 }
-bool Manager::HandleRequestMsg(BMWMsg& msg)
+void Manager::HandleRequestMsg(BMWMsg& msg)
 {
 	if( !CheckMsgHealth(msg) ) {
-		return false;
+		return;
 	}
 	auto* coil = static_cast<Coil*>( msg.coil );
-	bool success = false;
 	switch(msg.msg_sys) {
 		case BMWMsgSubSys::Freq:
-			success = coil->RequestFrequency();
+			coil->RequestFrequency();
 			break;
 		case BMWMsgSubSys::Ampl:
-			success = coil->RequestAmplitude();
+			coil->RequestAmplitude();
 			break;
 		case BMWMsgSubSys::Cycl:
-			success = coil->RequestCycles();
+			coil->RequestCycles();
 			break;
 		case BMWMsgSubSys::Wave:
-			success = coil->RequestWave();
+			coil->RequestWave();
 			break;
 		case BMWMsgSubSys::Trig:
-			success = coil->RequestTriggerState();
+			coil->RequestTriggerState();
 			break;
 		case BMWMsgSubSys::Stat:
-			success = coil->RequestStatus();
+			coil->RequestStatus();
 			break;
 		default:
  			sender_.send(CreateBMWMessage(coil, Request, Erro, CreateMessage("Unknown Request")));
 	}
-	return success;
 }
 
-bool Manager::HandleUpdateMsg(BMWMsg& msg)
+void Manager::HandleUpdateMsg(BMWMsg& msg)
 {
 	if( !CheckMsgHealth(msg) ) {
-		return false;
+		return;
 	}
 	auto* coil = static_cast<Coil*>( msg.coil );
-	bool success = false;
 	switch(msg.msg_sys) {
 		case BMWMsgSubSys::Freq:
-			success = coil->SetFrequency(msg.msg);
+			coil->SetFrequency(msg.msg);
 			break;
 		case BMWMsgSubSys::Ampl:
-			success = coil->SetAmplitude(msg.msg);
+			coil->SetAmplitude(msg.msg);
 			break;
 		case BMWMsgSubSys::Cycl:
-			success = coil->SetCycles(msg.msg);
+			coil->SetCycles(msg.msg);
 			break;
 		case BMWMsgSubSys::Wave:
-			success = coil->SetWave(msg.msg);
+			coil->SetWave(msg.msg);
 			break;
 		case BMWMsgSubSys::Trig:
-			success = coil->SetTriggerState(msg.msg);
+			coil->SetTriggerState(msg.msg);
 			break;
 		case BMWMsgSubSys::Stat:
 			// We don't have write permission
-			success = true;
 			break;
 		default:
  			sender_.send(CreateBMWMessage(coil, Request, Erro, CreateMessage("Unknown Request")));
 	}
-	return success;
 }
 
 

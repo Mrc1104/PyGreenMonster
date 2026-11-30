@@ -1,6 +1,7 @@
 #include "Amplitude.h"
 #include "Waveforms.h"
 #include <algorithm>
+#include "ErrorHandling.h"
 using namespace BMW;
 
 
@@ -27,7 +28,6 @@ Amplitude::Amplitude(Coil* coil, Sender<BMWMsg> sender)
 , parent_{coil}
 , sender_{sender}
 , bounds_{AmplitudeBounds::MakeSineBounds()}
-, value_{bounds_.GetMin()}
 {}
 
 Amplitude::Amplitude(Coil* coil, Sender<BMWMsg> sender, AmplitudeBounds::Types boundtype)
@@ -40,7 +40,6 @@ Amplitude::Amplitude(Amplitude const& other)
 : BMWEpics(other)
 , sender_(other.sender_)
 , bounds_(other.bounds_)
-, value_{other.value_.Load()}
 {}
 
 
@@ -62,46 +61,22 @@ void Amplitude::SetSineBounds()  { bounds_ = AmplitudeBounds::MakeSineBounds(); 
 void Amplitude::SetRampBounds()  { bounds_ = AmplitudeBounds::MakeRampBounds();      }
 void Amplitude::SetEnergyBounds(){ bounds_ = AmplitudeBounds::MakeRFVernierBounds(); }
 void Amplitude::Attach(std::string_view pv) { AttachChannel(AppendPVSuffix(pv, EPIC_PV_SUFFIX).c_str()); }
-void Amplitude::Set(dataType input)         { value_.Store( bounds_.ClampValue(input) ); }
-bool Amplitude::Broadcast()
-{
-	if(!GetChannel()) {
-		return false;
-	}
-	auto fut = GetChannel()->PutAsync(value_.Load());
-	try {
-		fut.get();
-	} catch(std::runtime_error const& e) {
-		std::string err_msg = "Error Setting Amplitude: "  + std::string( e.what() );
-		sender_.send(CreateBMWMessage(parent_, Error, Ampl, CreateMessage(err_msg.c_str())));
-		return false;
-	}
-	// TODO: Send to Remex
-	return true;
-}
 
-bool Amplitude::SetAndBroadcast(dataType input)
-{
-	Set(input);
-	return Broadcast();
-}
-
-Amplitude::dataType Amplitude::Get() const { return value_.Load(); }
-std::optional<Amplitude::dataType> Amplitude::GetRemote()
-{
-	if(!GetChannel()) return std::nullopt;
-	try {
-		auto fut = GetChannel()->GetAsync<int>();
-		return std::optional<int>{fut.get()};
-	} catch(std::runtime_error const& e) {
-		std::string err_msg = "Error Reading Amplitude: "  + std::string( e.what() );
-		sender_.send(CreateBMWMessage(parent_, Error, Ampl, CreateMessage(err_msg.c_str())));
-		return std::nullopt;
-	}
-}
 
 void Amplitude::Update(dataType const& data)
 {
-	value_.Store(data);
 	sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Ampl, CreateMessage(data)));
+}
+
+void Amplitude::WriteAcknowledgement(int status, dataType data)
+{
+	AsyncCallbackHandler(parent_, sender_, Ampl, status, data, "Write Ack: ");
+}
+void Amplitude::ReadAcknowledgement(int status, dataType data)
+{
+	AsyncCallbackHandler(parent_, sender_, Ampl, status, data, "Read Ack: ");
+}
+Amplitude::dataType Amplitude::Validate(dataType const& data)
+{
+	return bounds_.ClampValue(data);
 }

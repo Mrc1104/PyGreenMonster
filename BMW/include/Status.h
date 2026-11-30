@@ -24,19 +24,19 @@ namespace BMW
 
 	class State : public BMWEpics<int>
 	{
+		using dataType = int;
 		Coil* parent_;
 		Sender<BMWMsg> sender_;
-		AtomicEpicsType<int> status_;
+
+		void WriteAcknowledgement(int status, dataType data) override;
+		void ReadAcknowledgement(int status, dataType data) override;
+		dataType Validate(dataType const& data) override;
 	public:
 		static constexpr std::string_view EPIC_PV_SUFFIX{":WAVESTATE"};
 		State(Coil* coil, Sender<BMWMsg> sender);
 		~State();
 		State(State const& other);
 		void Attach(std::string_view pv);
-		Status GetStatus() const;
-		bool GetConnStatus() const;
-
-		std::optional<int> GetRemote();
 
 		void Update(int const& data) override;
 	};

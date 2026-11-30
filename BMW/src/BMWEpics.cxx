@@ -9,3 +9,9 @@ std::string BMW::AppendPVSuffix(std::string_view pv, std::string_view suffix)
 	}
 	return std::string(pv);
 }
+
+
+const char* BMW::ParseEpicsError(int status) noexcept
+{
+	return ::ca_message(status);
+}

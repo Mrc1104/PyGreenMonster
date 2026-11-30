@@ -25,39 +25,6 @@ std::size_t GetCoilMemSize()
 	return sizeof(Coil);
 }
 
-bool SetBMWAmplitude(BMWCoilObj coil, double input)
-{
-	using namespace BMW;
-	auto ptr = static_cast<Coil*>(coil);
-	return ptr->SetAmplitude(input);
-}
-bool SetBMWWave(BMWCoilObj coil, WaveformType const input)
-{
-	using namespace BMW;
-	auto ptr = static_cast<Coil*>(coil);
-	return ptr->SetWave(input);
-}
-bool SetBMWFrequency(BMWCoilObj coil, double const input)
-{
-	using namespace BMW;
-	auto ptr = static_cast<Coil*>(coil);
-	return ptr->SetFrequency(input);
-}
-bool SetBMWCycles(BMWCoilObj coil, int const input)
-{
-	using namespace BMW;
-	auto ptr = static_cast<Coil*>(coil);
-	return ptr->SetCycles(input);
-}
-
-bool SetBMWTrigger(BMWCoilObj coil, TrigState const input)
-{
-	using namespace BMW;
-	auto ptr = static_cast<Coil*>(coil);
-	return ptr->SetTriggerState(input);
-}
-
-
 const char* GetCoilName(BMWCoilObj coil)
 {
 	using namespace BMW;
@@ -70,14 +37,6 @@ int GetCoilId(BMWCoilObj coil)
 	auto ptr = static_cast<Coil*>(coil);
 	return ptr->GetID();
 }
-Status GetStatus(BMWCoilObj coil)
-{
-	using namespace BMW;
-	auto ptr = static_cast<Coil*>(coil);
-	return ptr->GetStatus();
-}
-
-
 Modtype GetModType(BMWCoilObj coil)
 {
 	using namespace BMW;

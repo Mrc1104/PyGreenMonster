@@ -8,7 +8,8 @@ extern "C"
 		Request = 0,
 		Command = 1,
 		Update  = 2,
-		Error   = 3
+		Error   = 3,
+		Ack     = 4
 	};
 
 	enum BMWMsgSubSys

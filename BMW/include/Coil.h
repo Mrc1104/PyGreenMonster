@@ -29,29 +29,28 @@ namespace BMW
 		Coil(Coil const&) = default;
 		Coil& operator=(Coil const&) = default;
 		~Coil();
-		bool SetAmplitude(double const input);
-		bool SetWave(WaveformType const input);
-		bool SetFrequency(double const input);
-		bool SetCycles(std::size_t const input);
-		bool SetTriggerState(TrigState const state);
+		void SetAmplitude(double const input);
+		void SetWave(WaveformType const input);
+		void SetFrequency(double const input);
+		void SetCycles(std::size_t const input);
+		void SetTriggerState(TrigState const state);
 
-		bool SetAmplitude(Message& msg);
-		bool SetWave(Message& msg);
-		bool SetFrequency(Message& msg);
-		bool SetCycles(Message& msg);
-		bool SetTriggerState(Message& msg);
+		void SetAmplitude(Message& msg);
+		void SetWave(Message& msg);
+		void SetFrequency(Message& msg);
+		void SetCycles(Message& msg);
+		void SetTriggerState(Message& msg);
 
-		bool RequestAmplitude();
-		bool RequestWave();
-		bool RequestFrequency();
-		bool RequestCycles();
-		bool RequestTriggerState();
-		bool RequestStatus();
+		void RequestAmplitude();
+		void RequestWave();
+		void RequestFrequency();
+		void RequestCycles();
+		void RequestTriggerState();
+		void RequestStatus();
 
 		const char* GetName() const;
 		int GetID() const;
 		Modtype GetModType() const;
-		Status GetStatus() const;
 	};
 
 };

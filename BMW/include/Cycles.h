@@ -15,24 +15,22 @@ namespace BMW
 	public:
 		// Finite: [1,510]
 		// Infinite: 511
-		static constexpr int lower_bound_{1};
-		static constexpr int upper_bound_{511};
+		using dataType = int;
+		static constexpr dataType lower_bound_{1};
+		static constexpr dataType upper_bound_{511};
 		static constexpr std::string_view EPIC_PV_SUFFIX{":RCRINPUT"};
 		Cycles(Coil* coil, Sender<BMWMsg>);
 		Cycles(Cycles const& other);
 
 		void Attach(std::string_view pv);
-		void Set(int input);
-		bool Broadcast();
-		bool SetAndBroadcast(int input);
-		int  Get() const;
-		std::optional<int> GetRemote();
-
 		void Update(int const& data) override;
 	private:
+		void WriteAcknowledgement(int status, dataType data) override;
+		void ReadAcknowledgement(int status, dataType data) override;
+		dataType Validate(dataType const& data) override;
+
 		Coil* parent_;
 		Sender<BMWMsg> sender_;
-		AtomicEpicsType<int> cycles_;
 	};
 };
 

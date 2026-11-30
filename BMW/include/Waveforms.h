@@ -6,6 +6,7 @@
 #include "Sender.h"
 #include "BMWMessages.h"
 #include "BMWEpics.h"
+#include "ErrorHandling.h"
 
 enum WaveformType
 {
@@ -42,21 +43,18 @@ namespace BMW
 	{
 		Coil* parent_;
 		Sender<BMWMsg> sender_;
-		AtomicEpicsType<int> status_;
+
+		void WriteAcknowledgement(int status, int data) override;
+		void ReadAcknowledgement(int status, int data) override;
 	public:
 		ConcreteWaveform(Coil* coil, Sender<BMWMsg>);
 		ConcreteWaveform(ConcreteWaveform const&);
 	
 		void Update(int const& data) override;
-
 		void Attach(std::string_view pv);
-		bool Enable();
-		bool Disable();
-		// if input == Type, enable
-		// else, disable
-		bool Toggle(WaveformType input);
 
-		std::optional<int> GetRemote();
+		void Enable();
+		void Disable();
 	};
 
 	class Waveform
@@ -66,16 +64,11 @@ namespace BMW
 		Sender<BMWMsg> sender_;
 		waveType<WaveformType::Sine> sine_;
 		waveType<WaveformType::Ramp> ramp_;
-		WaveformType active_;
 	public:
 		Waveform(Coil* coil, Sender<BMWMsg>);
 		void Attach(std::string_view pv);
-		void Set(WaveformType input);
-		bool SetAndBroadcast(WaveformType input);
-		bool Broadcast();
-		WaveformType Get() const;
-
-		std::optional<int> GetRemote();
+		void Broadcast(WaveformType const& wave);
+		void GetRemote();
 	};
 
 
@@ -96,71 +89,22 @@ namespace BMW
 	template<WaveformType Type>
 	void ConcreteWaveform<Type>::Update(int const& data)
 	{
-		status_.Store(data);
 		sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Stat, CreateMessage(data)));
 	}
 
-
 	template<WaveformType Type>
-	std::optional<int> ConcreteWaveform<Type>::GetRemote()
+	void ConcreteWaveform<Type>::Enable()
 	{
-		if(!GetChannel()) return std::nullopt;
-		try {
-			auto fut = GetChannel()->GetAsync<int>();
-			return std::optional<int>{fut.get()};
-		} catch(std::runtime_error const& e) {
-			std::string wave_name = std::string(WaveformTypeTraits<Type>::WAVE_NAME);
-			std::string err_msg = "Error Getting " + wave_name + " state: " + std::string( e.what() );
- 			sender_.send(CreateBMWMessage(parent_, Error, Cycl, CreateMessage(err_msg.c_str())));
-			return std::nullopt;
-		}
+		auto constexpr val = WaveformTypeTraits<Type>::ENABLE;
+		Broadcast(val);
 	}
 
 	template<WaveformType Type>
-	bool ConcreteWaveform<Type>::Enable()
+	void ConcreteWaveform<Type>::Disable()
 	{
-		if(!GetChannel()) {
-			return false;
-		}
-		auto constexpr ENABLE = WaveformTypeTraits<Type>::ENABLE;
-		auto fut = GetChannel()->PutAsync(ENABLE);
-		try {
-			fut.get();
-		} catch(std::runtime_error const& e) {
-			std::string wave_name = std::string(WaveformTypeTraits<Type>::WAVE_NAME);
-			std::string err_msg = "Error Enabling " + wave_name + " Waveform: " + std::string( e.what() );
- 			sender_.send(CreateBMWMessage(parent_, Error, Wave, CreateMessage(err_msg.c_str())));
-			return false;
-		}
-		// TODO: Send to Remex
-		return true;
+		auto constexpr val = WaveformTypeTraits<Type>::DISABLE;
+		Broadcast(val);
 	}
-
-	template<WaveformType Type>
-	bool ConcreteWaveform<Type>::Disable()
-	{
-		if(!GetChannel()) {
-			return false;
-		}
-		auto constexpr DISABLE = WaveformTypeTraits<Type>::DISABLE;
-		auto fut = GetChannel()->PutAsync(DISABLE);
-		try {
-			fut.get();
-		} catch(std::runtime_error const& e) {
-			std::string wave_name = std::string(WaveformTypeTraits<Type>::WAVE_NAME);
-			std::string err_msg = "Error Disabling " + wave_name + "Waveform: " + std::string( e.what() );
- 			sender_.send(CreateBMWMessage(parent_, Error, Wave, CreateMessage(err_msg.c_str())));
-			return false;
-		}
-		// TODO: Send to Remex
-		return true;
-	}
-	template<WaveformType Type>
-	bool ConcreteWaveform<Type>::Toggle(WaveformType input)
-	{
-		return (input == Type) ? Enable() : Disable();
-	}
-
 
 	template<WaveformType Type>
 	ConcreteWaveform<Type>::ConcreteWaveform(ConcreteWaveform const& other)
@@ -168,5 +112,17 @@ namespace BMW
 	, parent_(other.parent_)
 	, sender_(other.sender_)
 	{ }
+
+	template<WaveformType Type>
+	void ConcreteWaveform<Type>::WriteAcknowledgement(int status, int data)
+	{
+		AsyncCallbackHandler(parent_, sender_, Wave, status, data, "Write Ack: ");
+	}
+
+	template<WaveformType Type>
+	void ConcreteWaveform<Type>::ReadAcknowledgement(int status, int data)
+	{
+		AsyncCallbackHandler(parent_, sender_, Wave, status, data, "Read Ack: ");
+	}
 
 };
