@@ -157,6 +157,14 @@ public:
 	std::future<T> GetAsync();
 
 	/**
+	 *@brief Async Read Method using callbacks
+	 *@tparam T Standard C++ type that has a corresponding EPICS type
+	 *          (see QwEpicsTypeTraits)
+	 */
+	template<typename T>
+	void GetAsync(std::function<void(int, T)> callback);
+
+	/**
 	 *@brief Primitive Async Write Method
 	 *@tparam T Standard C++ type that has a corresponding EPICS type
 	 *          (see QwEpicsTypeTraits)
@@ -199,6 +207,21 @@ private:
 		void Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr) override;
 		void SetException(std::exception_ptr except);
 		std::future<T> GetFuture();
+	};
+
+	/**
+	 *@class Async Read Request Context with Callback
+	 *brief Encapsulates the Async Get callback logic. Uses user-defined callback
+	 */
+	template<typename T>
+	class GetCallbackContext : public AsyncContextBase
+	{
+	public:
+		using Callback = std::function<void(int status, T value)>;
+		explicit GetCallbackContext(Callback cb);
+		void Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr) override;
+	private:
+		Callback callback;
 	};
 
 	/**
@@ -324,6 +347,34 @@ std::future<T> EpicChannel::GetAsync()
 }
 
 template<typename T>
+void EpicChannel::GetAsync(std::function<void(int, T)> callback)
+{
+	static_assert(is_epic_supported<T>::value,
+			"EpicChannel::GetAsync is limited to EPICS Supported Types");
+	constexpr ::chtype dbr_type = EpicsTypeTraits<T>::dbr_type;
+	if(!is_conn.load()) {
+		if(callback) callback(ECA_DISCONN, T{});
+		return;
+	}
+	auto context = std::make_unique<GetCallbackContext<T>>(std::move(callback));
+	int result;
+	{	
+		std::lock_guard<std::mutex> lk(io_mut);
+		result = ::ca_get_callback(
+				dbr_type,
+				chan,
+				&EpicChannel::async_get_callback,
+				static_cast<AsyncContextBase*>( context.get() ));
+	}
+	if(result != ECA_NORMAL) {
+		context->Fulfill(result, dbr_type, nullptr);
+		return;
+	}
+	context.release();
+	::ca_flush_io();
+}
+
+template<typename T>
 std::future<void> EpicChannel::PutAsync(T&& value)
 {
 	using decay_type = std::decay_t<T>;
@@ -366,7 +417,7 @@ void EpicChannel::PutAsync(T&& value, std::function<void(int status)> callback)
 	static_assert(is_epic_supported<decay_type>::value,
 			"EpicChannel::PutAsync is limited to EPICS Supported Types");
 	constexpr ::chtype dbr_type = EpicsTypeTraits<decay_type>::dbr_type;
-	auto context = std::make_unique<PutRequestContext<decay_type>>(
+	auto context = std::make_unique<PutCallbackContext<decay_type>>(
 			std::forward<T>(value),
 			std::move(callback));
 	if(!is_conn.load()) {
@@ -420,6 +471,27 @@ void EpicChannel::GetRequestContext<T>::Fulfill(int status, [[maybe_unused]] cht
 		promise.set_exception(std::current_exception());
 	}
 }
+
+template<typename T>
+EpicChannel::GetCallbackContext<T>::GetCallbackContext(Callback cb) : callback(std::move(cb)) {}
+template<typename T>
+void EpicChannel::GetCallbackContext<T>::Fulfill(int status, [[maybe_unused]] chtype dbr_type, [[maybe_unused]] const void* dbr_ptr)
+{
+	using Traits = EpicsTypeTraits<T>;
+	using epics_type = typename Traits::epics_type;
+	if( !callback )
+		return;
+	if( status == ECA_NORMAL && dbr_ptr) {
+		auto epics_data = static_cast<epics_type const*>( dbr_ptr );
+		T data;
+		Traits::from_epics(data, *epics_data);
+		callback(status, data);
+	}
+	else {
+		callback(status, T{});
+	}
+}
+
 
 template<typename T> template<typename ...Args>
 EpicChannel::PutRequestContext<T>::PutRequestContext(Args&&... args)
