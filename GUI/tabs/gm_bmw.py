@@ -237,14 +237,15 @@ class CoilFields:
             self.sender.SendUpdateMsg(self.coil, key, entry.Get())
             entry.Unlock()
     def Update(self, sys: BMWSubSys, val):
-        if sys == bmw.BMWSubSys.TRIG:
-            self.enable_btn.Update(bmw.TriggerState.Enable)
-        elif sys == bmw.BMWSubSys.WAVE:
-            self.entries[sys].SetReadback(val)
-            if self.coil.GetType() is not bmw.CoilType.Energy:
-                self.entries[bmw.BMWSubSys.AMPL].SetUnits(bmw.WAVE_TO_UNIT_DICT[bmw.WaveformType(val)])
-        else:
-            self.entries[sys].SetReadback(val)
+        match sys:
+            case bmw.BMWSubSys.TRIG:
+                self.enable_btn.Update(bmw.TriggerState.Enable)
+            case bmw.BMWSubSys.WAVE:
+                self.entries[sys].SetReadback(val)
+                if self.coil.GetType() is not bmw.CoilType.Energy:
+                    self.entries[bmw.BMWSubSys.AMPL].SetUnits(bmw.WAVE_TO_UNIT_DICT[bmw.WaveformType(val)])
+            case _:
+                self.entries[sys].SetReadback(val)
 
 
 class BeamMod(BaseTab):
@@ -439,18 +440,19 @@ class BeamMod(BaseTab):
     self.after(250, self.CheckForMsg)
 
   def ProcessMsg(self, coil: int | None, msg_type: bmw.BMWMsgType, msg_sys: bmw.BMWSubSys, content: int | float | str):
-      if msg_type == mw.BMWMsgType.REQUEST:
-         self.AddMsgToBox("REQUEST MSG handling not implemented")
-      elif msg_type == bmw.BMWMsgType.COMMAND:
-         self.AddMsgToBox("COMMAND MSG handling not implemented")
-      elif msg_type == bmw.BMWMsgType.UPDATE:
-         self.coil_fields[coil].Update(msg_sys, content)
-         self._super_cycle.HandleBMWMsg(coil, msg_sys, content)
-      elif msg_type == bmw.BMWMsgType.ERROR:
-         #self.AddMsgToBox("ERROR MSG handling not implemented")
-         pass
-      else:
-          self.AddMsgToBox("Unknown message type!")
+      match msg_type:
+          case bmw.BMWMsgType.REQUEST:
+              self.AddMsgToBox("REQUEST MSG handling not implemented")
+          case bmw.BMWMsgType.COMMAND:
+              self.AddMsgToBox("COMMAND MSG handling not implemented")
+          case bmw.BMWMsgType.UPDATE:
+              self.coil_fields[coil].Update(msg_sys, content)
+              self._super_cycle.HandleBMWMsg(coil, msg_sys, content)
+          case bmw.BMWMsgType.ERROR:
+              #self.AddMsgToBox("ERROR MSG handling not implemented")
+              pass
+          case _:
+              self.AddMsgToBox("Unknown message type!")
       return
   def CleanUp(self):
      print("beammod::Destory called")
