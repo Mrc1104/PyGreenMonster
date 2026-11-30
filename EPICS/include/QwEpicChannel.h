@@ -418,8 +418,8 @@ void EpicChannel::PutAsync(T&& value, std::function<void(int status)> callback)
 			"EpicChannel::PutAsync is limited to EPICS Supported Types");
 	constexpr ::chtype dbr_type = EpicsTypeTraits<decay_type>::dbr_type;
 	auto context = std::make_unique<PutCallbackContext<decay_type>>(
-			std::forward<T>(value),
-			std::move(callback));
+			std::move(callback),
+			std::forward<T>(value));
 	if(!is_conn.load()) {
 		context->Fulfill(ECA_DISCONN, dbr_type, nullptr);
 		return;

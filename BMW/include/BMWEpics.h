@@ -16,6 +16,7 @@ namespace BMW
 	{
 		EpicChannel* channel_{nullptr};
 		virtual void WriteAcknowledgement(int status, T data) = 0;
+		virtual void ReadAcknowledgement(int status, T data) = 0;
 	public:
 		BMWEpics() = default;
 		virtual ~BMWEpics();
@@ -25,6 +26,7 @@ namespace BMW
 		BMWEpics& operator=(BMWEpics&&) = delete;
 
 		void Broadcast(T const& data);
+		void GetRemote();
 		virtual void Update(T const& data) = 0;
 
 		EpicChannel* GetChannel() const;
@@ -40,6 +42,17 @@ namespace BMW
 			});
 		}
 	}
+
+	template<typename T>
+	void BMWEpics<T>::GetRemote()
+	{
+		if(channel_) {
+			channel_->GetAsync(data, [this](int status, T data){
+				this->ReadAcknowledgement(status, data);
+			});
+		}
+	}
+
 
 	template<typename T>
 	BMWEpics<T>::~BMWEpics()
