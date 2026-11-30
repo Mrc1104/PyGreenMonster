@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
+from enum import IntEnum
 from abc import ABC, abstractmethod
 import GUI.utils as u
 import GUI.Colors as gmc
@@ -9,6 +10,74 @@ import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
 from GUI.tabs.gm_bmw_diag import *
 from GUI.tabs.gm_timer import *
+
+from collections import UserDict
+
+class CoilFieldMap(UserDict):
+    def __init__(self, *args, **kwargs):
+        self._by_id = {}
+        super().__init__(*args, **kwargs)
+
+    def __setitem__(self, coil, field):
+        super().__setitem__(coil, field)
+        self._by_id[coil.GetId()] = coil
+
+    def __delitem__(self, key):
+        coil = self._resolve(key)
+        del self._by_id[coil.GetId()]
+        super().__delitem__(coil)
+
+    def __getitem__(self, key):
+        return super().__getitem__(self._resolve(key))
+
+    def __contains__(self, key):
+        if isinstance(key, int):
+            return key in self._by_id
+        return super().__contains__(key)
+
+    def _resolve(self, key):
+        if isinstance(key, int):
+            if key not in self._by_id:
+                raise KeyError(f"No coil found with ID: {key}")
+            return self._by_id[key]
+        return key
+    def GetCoil(self, coil_id: int):
+        if coil_id not in self._by_id:
+            raise KeyError(f"No coil found with ID: {coil_id}")
+        return self._by_id[coil_id]
+class SuperCycle:
+    def SuperCycleStatus(IntEnum):
+        DISABLED = 0
+        CONFIG   = 1
+        PRIMED   = 2
+        NOTREADY = 3
+        RUNNING  = 4
+        WAITING  = 5
+    def __init__(self, sender:BMWMsgSender):
+        self._sender = sender
+        self._state  = SuperCycleStatus.DISABLED
+        self._active_coils = {} # Coil : Ready {True:False} map
+    def IsConfigurable(self) -> bool:
+        return self._state == SuperCycleStatus.CONFIG
+
+    def SetActiveCoil(self, coil: bmw.BMWCoils):
+        if self.IsConfigurable():
+            return
+        self._active_coils[coil] = False
+
+    def PrimeStart(self):
+        self._state  = SuperCycleStatus.NOTREADY
+        for coil, ready in self.active_coils:
+            self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Enable)
+        # Do Enable Stuff
+    def Start(self):
+        # do start studd
+    def Disable(self):
+        # Do disable stuff
+        self._state  = bmw.TriggerState.Disable
+        for coil, _ in self.active_coils:
+            self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Disable)
+        self._active_coils.clear()
 
 class LockableButton(tk.Button, ABC):
     def __init__(self, parent, **kwargs):
@@ -216,13 +285,13 @@ class BeamMod(BaseTab):
   def __init__(self, tab):
      super().__init__(tab)
     ## Member vars
-     self.coil_fields= {} # will be filled later
+     self.coil_fields= CoilFieldMap()
      self.waveforms = ['Sine', 'Ramp']
      self.CoilManager = bmw.BeamModCoils()
      self.sender = bmw.BMWMsgSender()
      self.receiver = bmw.BMWMsgReceiver()
 
-     self.CreateCoilPanel(tab)
+     #self.CreateCoilPanel(tab)
      self._super_cycle_diag = SuperCycleDialog(tab, self)
      self.CreateNotebookPanels(tab)
      self.CheckForMsg()
@@ -304,23 +373,47 @@ class BeamMod(BaseTab):
       wait_dur = 10
       self.AddMsgToBox(f"Super Cycle Paused for [{FormatTime(wait_dur)}]")
       self.sup_cyc_timer.Set(wait_dur)
-      self.sup_cyc_timer.SetCallback(lambda: self.StartSuperCycle())
+      self.sup_cyc_timer.SetCallback(lambda: self.RunSuperCycle())
       self._NextSuperCycle()
       self.sup_cyc_timer.Start()
 
   def StartSuperCycle(self):
-      view = self.previews[0].Current()
-      if view is not None:
-        coil_id, entry = view
-        duration = entry.GetDur() 
-        self.sup_cyc_timer.Set(duration)
-        self.sup_cyc_timer.SetCallback(lambda: self.WaitForNextCycle())
-        self.sup_cyc_timer.Start()
-        self.AddMsgToBox(f"Super Cycle Enabled: Cycle Duration [{FormatTime(duration)}]")
+      for coil in self.CoilManager:
+        self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Disable)
+
+      # Send Stuff to Coil
+      coil_data = []
+      for p in self.previews:
+          curr = p.Current()
+          if curr is not None:
+              coil_id, entry = curr
+              coil_data.append((coil_id, entry.GetAmp(), entry.GetDur()))
+      if coil_data is None:
+        self.AddMsgToBox("Error:No Coils Selectect for Super Cycle")
+        return
+      duration = 0
+      for coil_id, amp, dur in coil_data:
+        coil = self.coil_fields.GetCoil(coil_id)
+        self.sender(coil, bmw.BMWSubSys.AMPL, amp)
+        duration = max(duration, dur)
+      self.RunSuperCycle(duration)
+
+      # I want to wait for a response before setting
+      # Beam mod to active
+      # Send Stuff to Remex
+      # Disable FFB
+      self.RunSuperCycle(duration)
+
+  def RunSuperCycle(self, duration: int):
+      self.sup_cyc_timer.Set(duration)
+      self.sup_cyc_timer.SetCallback(lambda: self.WaitForNextCycle())
+      self.sup_cyc_timer.Start()
+      self.AddMsgToBox(f"Super Cycle Enabled: Cycle Duration [{FormatTime(duration)}]")
 
   def StopSuperCycle(self):
       self.AddMsgToBox("Super Cycle Disabled")
       self.sup_cyc_timer.Stop()
+      self.sup_cyc_timer.SetCallback(lambda: self.StartSuperCycle())
 
   def DrawSupCycleList(self, frame):
       for widget in frame.winfo_children():
