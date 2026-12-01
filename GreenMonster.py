@@ -11,7 +11,7 @@ import os
 import webbrowser
 
 import GUI.tabs.gm_scan as scan_util
-import GUI.tabs.gm_bmw as beam_mod
+import GUI.tabs.BMW.gm_bmw as beam_mod
 import GUI.tabs.gm_ex  as example
 import GUI.Colors as gmc
 import Bindings.RemexClient as Remex

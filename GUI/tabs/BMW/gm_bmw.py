@@ -7,9 +7,9 @@ import GUI.Colors as gmc
 from GUI.tabs.gm_tab import BaseTab
 import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
-from GUI.tabs.gm_bmw_diag import *
+from GUI.tabs.BMW.gm_bmw_diag import *
 from GUI.tabs.gm_timer import *
-from GUI.tabs.gm_bmw_sup import SuperCycle
+from GUI.tabs.BMW.gm_bmw_sup import SuperCycle
 
 from collections import UserDict
 
