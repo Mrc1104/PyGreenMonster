@@ -32,9 +32,9 @@ class LabeledEntry:
         self._base_label = label
 
         self._frame = tk.Frame(parent, bg = gmc.pewter)
-        self._frame.pack(anchor='w', pady=(5,5), fill='x', expand=True)
+        self._frame.pack(anchor='w', pady=(2,2), fill='x', expand=True)
 
-        self._label = tk.Label(self._frame, text=label, font=("Arial", 10), bg = gmc.pewter)
+        self._label = tk.Label(self._frame, text=label, font=("Arial", 8), bg = gmc.pewter)
         self._label.pack(side='left', padx=(0,5), expand=False)
         self.SetUnits(unit)
 
@@ -44,20 +44,20 @@ class LabeledEntry:
 
         if self._is_dropdown:
             self._entry = tk.OptionMenu(self._frame, entry_val, *options, command = lambda x: print(f"Selected  {x}"))
-            self._entry.config(width=10, font=("Arial", 10), anchor = 'w', state=rw)
-            self._entry['menu'].config(font=("Arial", 10))
+            self._entry.config(width=10, font=("Arial", 8), anchor = 'w', state=rw)
+            self._entry['menu'].config(font=("Arial", 8))
             self._entry.pack(side="right", fill='x', expand=True)
         else:
             if self.modifiable:
                 self._readback = tk.StringVar(self._frame)
-                self._rb = tk.Entry(self._frame, width=5, font=("Arial", 10), justify="center", textvariable=self._readback, state="readonly")
+                self._rb = tk.Entry(self._frame, width=5, font=("Arial", 8), justify="center", textvariable=self._readback, state="readonly")
                 self._rb.pack(side="right", fill='x', expand=True)
             else:
                 self._readback = entry_val
 
             ## User Input validation
             vcmd  = self._get_vcmd(parent, entry_val)
-            self._entry = tk.Entry(self._frame, width=10, font=("Arial", 10), justify="center", textvariable=entry_val, state=rw, validate="key" if vcmd else "none", validatecommand=vcmd)
+            self._entry = tk.Entry(self._frame, width=10, font=("Arial", 8), justify="center", textvariable=entry_val, state=rw, validate="key" if vcmd else "none", validatecommand=vcmd)
             self._entry.pack(side="right", fill='x', expand=True)
 
         self._var = entry_val

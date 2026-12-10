@@ -203,12 +203,12 @@ class CoilFields:
 
         apply_frame = tk.Frame(self.frame, bg=gmc.pewter)
         apply_frame.pack(fill='x')
-        self.apply_btn = LockableButton(apply_frame, text="Apply", width=10, font=("Arial", 10), command=self.Apply)
+        self.apply_btn = LockableButton(apply_frame, text="Apply", width=10, font=("Arial", 8), command=self.Apply)
         self.apply_btn.pack(side = "left", fill='x', padx=(5,5), pady=(2,2), expand=True)
 
         trigger_frame = tk.Frame(self.frame, bg=gmc.pewter)
         trigger_frame.pack(fill='x', expand=True)
-        self.enable_btn = EnableButton(trigger_frame, coil, sender, width = 10,font=("Arial", 10))
+        self.enable_btn = EnableButton(trigger_frame, coil, sender, width = 10,font=("Arial", 8))
         self.enable_btn.pack(side='left', fill='x', padx=(5,5), pady=(1,0), expand=True)
     
     def Lock(self):

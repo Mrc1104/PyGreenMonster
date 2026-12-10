@@ -9,7 +9,7 @@ import Bindings.BMW as bmw
 from GUI.tabs.BMW.gm_bmw_diag import *
 from GUI.tabs.gm_timer import *
 from GUI.tabs.BMW.gm_bmw_widget import *
-from GUI.tabs.BMW.gm_bmw_sup import SuperCycle
+from GUI.tabs.BMW.gm_bmw_sup import SuperCycle, SuperCycleState
 from GUI.Resources.gm_button import LockableButton, BinaryButton, LockBinaryButton
 from GUI.tabs.BMW.gm_bmw_coil import CoilPreview, CoilFieldMap, CoilFields
 
@@ -24,13 +24,26 @@ class BeamMod(BaseTab):
      self.receiver = bmw.BMWMsgReceiver()
      self._super_cycle = SuperCycle(tab, self.sender, lambda msg: self.AddMsgToBox(msg))
      self._super_cycle_active = False
+     self._SUPER_CYCLE_WAIT_DURATION = 480
      # Tmp Debug code
      #for coil in self.CoilManager:
         #self.coil_fields[coil] = True
 
-     self.CreateCoilPanel(tab)
-     self._super_cycle_diag = SuperCycleDialog(tab, self)
-     self.CreateNotebookPanels(tab)
+     top_status_bar = tk.Frame(tab, bg = gmc.green)
+     top_status_bar.pack(side="top", fill = 'x', expand =True)
+
+     bottom_frame = tk.Frame(tab, bg = gmc.green)
+     bottom_frame.pack(side="bottom", fill = 'both', expand =True)
+
+     self._FFB_active = tk.BooleanVar(value = True)
+     self._MasterSwitch_active = tk.BooleanVar(value = False)
+
+     tk.Radiobutton(top_status_bar, text = "FFB Active"    , font=("Arial", 8), variable = self._FFB_active, value = True, state = "disabled", bg = gmc.green, disabledforeground="black").pack(side='left', padx=(2,2), pady=(1,0))
+     tk.Radiobutton(top_status_bar, text = "BeamMod Active", font=("Arial", 8), variable = self._MasterSwitch_active, value = True, state = "disabled", bg = gmc.green, disabledforeground="black").pack(side='right', padx=(2,2), pady=(1,0))
+
+     self.CreateCoilPanel(bottom_frame)
+     self._super_cycle_diag = SuperCycleDialog(bottom_frame, self)
+     self.CreateNotebookPanels(bottom_frame)
      self.CheckForMsg()
 
   def CreateCoilPanel(self, frame):
@@ -80,8 +93,6 @@ class BeamMod(BaseTab):
      sup_cycle_stat_lbl.pack(side = 'left', fill = 'x', padx=(5,5), pady=(1,0), expand=True)
 
      self._super_cycle.SetStatusVar(sup_cycle_status)
-
-
      self._Btn_DisableSuperCycle()
 
      cycle_frame = tk.Frame(tab, bg = "lightblue")
@@ -150,6 +161,7 @@ class BeamMod(BaseTab):
       self.sup_cycle_pause.config(text="Pause", command = self._Btn_PauseSuperCycle)
       self._super_cycle_active = False
       self._super_cycle.ExitActive()
+      self.sup_cyc_timer.Stop()
   def _Btn_PauseSuperCycle(self):
       # Pause logic goes here
       self.sup_cycle_start.Unlock()
@@ -159,12 +171,15 @@ class BeamMod(BaseTab):
   def _Btn_ResumeSuperCycle(self):
       # Resume logic goes here
       remaining_time = self.sup_cyc_timer.Get()
-      self._super_cycle.EnterActive(lambda: self._RunSuperCycle(remaining_time))
+      prev_state = self._super_cycle.GetStateBeforePause()
+      if prev_state and prev_state is not SuperCycleState.IDLE:
+        self._super_cycle.EnterActive(lambda: self._RunSuperCycle(remaining_time))
+      else:
+        self._super_cycle.EnterIdle()
       self.sup_cyc_timer.Start()
       self.sup_cycle_pause.config(text="Pause", command = self._Btn_PauseSuperCycle)
 
   def _StartUpSuperCycle(self):
-      print("Super Cycle StartUp called")
       self._super_cycle_active = True
       self._LoadSuperCycleConfig()
       dur = self._super_cycle.GetDuration()
@@ -203,15 +218,14 @@ class BeamMod(BaseTab):
       self._LoadSuperCycleConfig()
       dur = self._super_cycle.GetDuration()
 
-      wait_dur = 10
-      self.AddMsgToBox(f"Super Cycle Paused for [{FormatTime(wait_dur)}]")
-      self.sup_cyc_timer.Set(wait_dur)
+      self.AddMsgToBox(f"Super Cycle Paused for [{FormatTime(self._SUPER_CYCLE_WAIT_DURATION)}]")
+      self.sup_cyc_timer.Set(self._SUPER_CYCLE_WAIT_DURATION)
       ## I heard you liked lambdas...
       self.sup_cyc_timer.SetCallback(
               lambda: self._super_cycle.EnterActive(
                   lambda: self._RunSuperCycle(dur)) )
       self.sup_cyc_timer.Start()
-      self._super_cycle.EnterPause()
+      self._super_cycle.EnterIdle()
 
 
   def DrawSupCycleList(self, frame):
@@ -279,7 +293,6 @@ class BeamMod(BaseTab):
               self.AddMsgToBox("Unknown message type!")
       return
   def CleanUp(self):
-     print("beammod::Destory called")
      self.CoilManager.Close()
         
         

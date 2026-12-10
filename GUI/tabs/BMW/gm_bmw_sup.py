@@ -10,6 +10,7 @@ class SuperCycleState(IntEnum):
     WAITING_FOR_TX = 2
     PAUSED         = 4
     ACTIVE         = 5
+    IDLE           = 6
     @property
     def name(self) -> str:
         return super().name.replace("_", " ")
@@ -67,6 +68,7 @@ class SuperCycle(tk.Frame):
 
         self._state     = SuperCycleState.OFF
         self._state_var = None
+        self._state_before_pause = None
         self._active_coils = []
         self._cycle_dur    = SingleSetVar()
     def _SendMsgToBox(self, msg: str):
@@ -115,7 +117,7 @@ class SuperCycle(tk.Frame):
         self._SendMsgToBox("Super Cycle: Entering CONFIG mode")
 
     def EnterActive(self, callback):
-        if self._state != SuperCycleState.CONFIG and self._state != SuperCycleState.PAUSED:
+        if self._state == SuperCycleState.OFF or self._state == SuperCycleState.ACTIVE:
             return
         if self._enter_state_id is not None:
             self._RequestTriggerState(TriggerState.Enable)
@@ -141,8 +143,12 @@ class SuperCycle(tk.Frame):
 
     def EnterPause(self):
         self._RequestTriggerState(TriggerState.Disable)
+        self._state_before_pause = self._state
         self._ChangeState( SuperCycleState.PAUSED )
         self._SendMsgToBox("Super Cycle: Entering PAUSED mode")
+    def EnterIdle(self):
+        self._ChangeState( SuperCycleState.IDLE )
+        self._SendMsgToBox("Super Cycle: Entering IDLE mode")
 
     def AttachCoil(self, coil: BeamModCoils, ampl: float):
         if self._state != SuperCycleState.CONFIG:
@@ -165,6 +171,7 @@ class SuperCycle(tk.Frame):
             return
        self._active_coils.clear()
        self._cycle_dur.Reset()
-
-
-
+    def GetState(self):
+        return self._state
+    def GetStateBeforePause(self):
+        return self._state_before_pause
