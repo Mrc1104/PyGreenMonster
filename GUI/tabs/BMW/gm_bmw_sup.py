@@ -1,17 +1,23 @@
 from enum import IntEnum
-import Bindings.BMW as bmw
+from Bindings.BMW import *
+from GUI.Resources.gm_button import LockableButton, BinaryButton
+from GUI.tabs.BMW.gm_bmw_coil import CoilPreview
+from GUI.tabs.gm_timer import *
+from GUI.tabs.BMW.gm_bmw_diag import *
 class SuperCycleState(IntEnum):
-    DISABLED = 0
-    CONFIG   = 1
-    PRIMED   = 2
-    NOTREADY = 3
-    RUNNING  = 4
-    WAITING  = 5
+    OFF            = 0
+    CONFIG         = 1
+    WAITING_FOR_TX = 2
+    PAUSED         = 4
+    ACTIVE         = 5
+    @property
+    def name(self) -> str:
+        return super().name.replace("_", " ")
 
 class SingleSetVar:
-   def __init__(self):
-       self._val = None
-       self._set = False
+   def __init__(self, val = None, lock = False):
+       self._val = val
+       self._set = lock
    def SetVal(self, val):
        if self._set:
            raise RuntimeError("SingleSetVar::SetVal: Already Set")
@@ -30,147 +36,135 @@ class SingleSetVar:
        self._set = False
 
 
-# Trig is only set if Amp is set
-# Amp is only set if trig is unset
-# Default state is both unset
-class CoilSetVars:
-    def __init__(self):
-        self.amp_set  = SingleSetVar()
-        self.trig_set = SingleSetVar()
-    def IsAmpSet(self) -> bool:
-        return self.amp_set.GetFlag()
-    def IsTrigSet(self) -> bool:
-        return self.trig_set.GetFlag()
-    def SetAmp(self, amp: float):
-        if(self.IsTrigSet()):
-            raise RuntimeError("CoilSetVars::SetAmp: Trig Already Set")
-        self.amp_set.SetVal(amp)
-    def LockAmp(self):
-        self.amp_set.SetFlag()
-    def SetTrig(self):
-        if(self.IsAmpSet()):
-            self.trig_set.SetFlag()
-        else:
-            raise RuntimeError("CoilSetVars::SetTrig: Amp is Required to be Set First")
-    def IsReady(self):
-        return self.trig_set.GetFlag()
-    def GetAmp(self):
-        return amp_set.GetVal()
-    def Reset(self):
-        self.amp_set.Reset()
-        self.trig_set.Reset()
+class SuperCycleActiveCoil:
+    def __init__(self, coil: BeamModCoils, ampl: float):
+        self._coil     = SingleSetVar(coil, True)
+        self._ampl     = SingleSetVar(ampl, True)
+        self._ampl_confirmed = False
+        self._trig_confirmed = False
+    def GetAmpl(self):
+        return self._ampl.GetVal()
+    def GetCoil(self):
+        return self._coil.GetVal()
+    def ConfirmAmpl(self, confirm: bool):
+        self._ampl_confirmed = confirm
+    def ConfirmTrig(self, confirm: bool):
+        self._trig_confirmed = confirm
+    def IsTrigConfrimed(self) -> bool:
+        return self._trig_confirmed
+    def IsAmplConfrimed(self) -> bool:
+        return self._ampl_confirmed
 
-class SuperCycle:
-    def __init__(self, sender:BMWMsgSender, MsgBoxCallback):
+
+
+
+class SuperCycle(tk.Frame):
+    def __init__(self, parent, sender:BMWMsgSender, MsgBoxCallback):
+        super().__init__(parent)
+        self._enter_state_id = None
         self._sender = sender
-        self._state  = SuperCycleState.DISABLED
-        self._active_coils = {}     # Coil : CoilSetVars map
-        self._cycle_dur    = SingleSetVar()
-        self._callback = None
         self._msg_reporting = MsgBoxCallback
-    def _Reset(self):
-        self._active_coils.clear()
-        self._cycle_dur.Reset()
-        self._state = SuperCycleState.DISABLED
+
+        self._state     = SuperCycleState.OFF
+        self._state_var = None
+        self._active_coils = []
+        self._cycle_dur    = SingleSetVar()
     def _SendMsgToBox(self, msg: str):
         if self._msg_reporting:
             self._msg_reporting(msg)
-    def _SetInternalState(self,state: SuperCycleState):
-        self._state = state
-    def HandleBMWMsg(self, coil: bmw.BMWCoils, sys: BMWSubSys, val):
-        if coil is None or coil not in self._active_coils:
-            return
-        match sys:
-            case bmw.BMWSubSys.TRIG:
-                if bmw.TriggerState(val) == bmw.TriggerState.Enable:
-                    self.SetTrigger(coil)
-            case bmw.BMWSubSys.AMPL:
-                if val == self._active_coils[coil].GetAmp():
-                    self.LockAmplitude(coil)
+    def HandleMsg(self, coil: BeamModCoils, msg_sys: BMWSubSys, content):
+      match msg_sys:
+          case BMWSubSys.AMPL:
+            self._HandleAmplUpdate(coil, ampl)
+          case BMWSubSys.TRIG:
+            self._HandleTrigUpdate(ampl)
+          case _:
+              pass
+    def _RequestTriggerState(self, trig_state: TriggerState):
+        for active in self._active_coils:
+            self._sender.SendUpdateMsg(active.GetCoil(), BMWSubSys.TRIG, trig_state)
+
+    def _HandleTrigUpdate(self, coil, trig_state: TriggerState):
+        for active in self._active_coils:
+            if active.GetCoil() == coil:
+                if trig_state == TriggerState.Enable:
+                    active.ConfirmTrig(True)
                 else:
-                    self._SendMsgToBox(f"Super Cycle: {coil.GetName()} received a different amplitude ({val}) than requested ({self._active_coils[coil].GetAmp()})!")
-            case _:
-                pass
+                    active.ConfirmTrig(False)
+    def _HandleAmplUpdate(self, coil, ampl: float):
+        for active in self._active_coils:
+            if active.GetCoil() == coil and active.GetAmpl() == ampl:
+                active.ConfirmAmpl(True)
+    def _CheckConfigStatus(self) -> bool:
+        # DEBUG: DELETE ME
+        return True
+        for active in self._active_coils:
+            if not active.IsAmplConfrimed() or not active.IsTrigConfirmed():
+                return False
 
-    def IsConfigurable(self) -> bool:
-        return self._state == SuperCycleState.CONFIG
-
+    def SetStatusVar(self, var: tk.StringVar):
+        self._state_var = var
+        self._state_var.set(self._state.name)
+    def _ChangeState(self, state: SuperCycleState):
+        self._state = state
+        if self._state_var is not None:
+            self._state_var.set( state.name )
     def EnterConfig(self):
-        if self._state != SuperCycleState.DISABLED:
-            raise RuntimeError("CoilSetVar::EnterConfig: Cycle is Needs to be disabled before enabling")
-        self._SetInternalState(SuperCycleState.CONFIG)
+        self._ChangeState( SuperCycleState.CONFIG )
+        self._ResetConfig()
+        self._SendMsgToBox("Super Cycle: Entering CONFIG mode")
 
-    def AddActiveCoil(self, coil: bmw.BMWCoils):
-        if self.IsConfigurable() == False:
-            raise RuntimeError("CoilSetVar::AddActiveCoil: Cycle is not configurable")
-        if(coil is None):
-            raise RuntimeError("Invalid coil given")
-        self._active_coils[coil] = CoilSetVars()
+    def EnterActive(self, callback):
+        if self._state != SuperCycleState.CONFIG and self._state != SuperCycleState.PAUSED:
+            return
+        if self._enter_state_id is not None:
+            self._RequestTriggerState(TriggerState.Enable)
+            self.after_cancel(self._enter_state_id)
+            self._enter_state_id = None
+        if not self._CheckConfigStatus():
+            self._ChangeState( SuperCycleState.WAITING_FOR_TX )
+            self._enter_state_id = self.after(250, self.EnterActive, callback)
+            self._SendMsgToBox("Super Cycle: Waiting for Tx Acknowledgement")
+        else:
+            self._ChangeState( SuperCycleState.ACTIVE )
+            self._SendMsgToBox("Super Cycle: Entering ACTIVE mode")
+            if callback is not None:
+                callback()
+    def ExitActive(self):
+       if self._enter_state_id is not None:
+           self.after_cancel(self._enter_state_id)
+           self._enter_state_id = None
+       self._RequestTriggerState(TriggerState.Disable)
+       self._ResetConfig()
+       self._ChangeState( SuperCycleState.OFF )
+       self._SendMsgToBox("Super Cycle: Exiting...")
 
-    def SetCycleDur(self, dur: int):
-        if self.IsConfigurable() == False:
-            raise RuntimeError("CoilSetVar::SetCycleDur: Cycle is not configurable")
+    def EnterPause(self):
+        self._RequestTriggerState(TriggerState.Disable)
+        self._ChangeState( SuperCycleState.PAUSED )
+        self._SendMsgToBox("Super Cycle: Entering PAUSED mode")
+
+    def AttachCoil(self, coil: BeamModCoils, ampl: float):
+        if self._state != SuperCycleState.CONFIG:
+            return
+        self._active_coils.append( SuperCycleActiveCoil(coil, ampl) )
+        self._sender.SendUpdateMsg(coil, BMWSubSys.AMPL, ampl)
+        self._sender.SendUpdateMsg(coil, BMWSubSys.CYCL, 511)
+        self._SendMsgToBox(f"Super Cycle: Loading Coil {coil.GetName()}")
+
+    def SetDuration(self, dur: int):
+        if self._state != SuperCycleState.CONFIG:
+            return
         self._cycle_dur.SetAndLock(dur)
 
-    def SetAmplitude(self, coil: bmw.BMWCoils, amp: float):
-        if self.IsConfigurable() == False:
-            raise RuntimeError("CoilSetVar::SetAmplitude: Cycle is not configurable")
-        if coil not in self._active_coils:
-            raise RuntimeError("CoilSetVar::SetAmplitude: Coil is in set of active coils")
-        self._active_coils[coil].SetAmp(amp)
-        self._sender.SendUpdateMsg(coil, bmw.BMWSubSys.AMPL, amp)
-        self._SendMsgToBox(f"Super Cycle: {coil.GetName()} amplitude Set to {amp}")
+    def GetDuration(self):
+        return self._cycle_dur.GetVal()
 
-    def LockAmplitude(self, coil: bmw.BMWCoils):
-        if self.IsConfigurable() == False:
-            raise RuntimeError("CoilSetVar::LockAmplitude: Cycle is not configurable")
-        if coil not in self._active_coils:
-            raise RuntimeError("CoilSetVar::LockAmplitude: Coil is in set of active coils")
-        self._active_coils[coil].LockAmp()
-        self._SendMsgToBox(f"Super Cycle: {coil.GetName()} amplitude locked")
-        self._PrimeCycle()
-    def _PrimeCycle(self):
-        if self.IsConfigurable() == False:
-            raise RuntimeError("CoilSetVar::_PrimeCycle: Cycle is Must be in Config State before Priming")
-        # Check to see if All Amplitudes are locked
-        for coil, var in self._active_coils:
-            if var.IsAmpSet() == False:
-                self._SendMsgToBox(f"Super Cycle: {coil.GetName()} amplitude still unlocked")
-                return
-            self._sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Enable)
-        #self._SetInternalState(SuperCycleState.PRIMED)
-
-    def CheckForTrigSet(self) -> bool:
-        all_trig_set = True
-        for _, var in self._active_coils:
-            if var.IsReady() == False:
-                all_trig_set = False
-        return all_trig_set
+    def _ResetConfig(self):
+       if self._state == SuperCycleState.ACTIVE:
+            return
+       self._active_coils.clear()
+       self._cycle_dur.Reset()
 
 
-    def SetTrigger(self, coil:bmw.BMWCoils):
-        if self.IsConfigurable() == False:
-            raise RuntimeError("CoilSetVar::SetTrigger: Cycle is not configurable")
-        if coil not in self._active_coils:
-            raise RuntimeError("CoilSetVar::SetTrigger: Coil is in set of active coils")
-        self._active_coils[coil].SetTrig()
-        self.CheckForTrigSet()
 
-
-    def PrimeStart(self, callback):
-        if callback is None:
-            raise RuntimeError(f"No Callback Given!")
-        self._callback = callback
-        self._state  = SuperCycleStatus.NOTREADY
-        for coil, ready in self.active_coils:
-            self._sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Enable)
-        # Do Enable Stuff
-    def Start(self):
-        # do start studd
-        pass
-    def Disable(self):
-        # Do disable stuff
-        self._state  = bmw.TriggerState.Disable
-        for coil, _ in self.active_coils:
-            self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Disable)
-        self._Reset()

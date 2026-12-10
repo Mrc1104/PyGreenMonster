@@ -32,6 +32,8 @@ class SimpleCountDown(tk.Frame):
             self.Stop()
             if self._callback is not None:
                 self._callback()
+    def Get(self):
+        return self.remaining_time
     def Set(self, value : int):
         if(self._active == True):
             return
@@ -53,6 +55,12 @@ class SimpleCountDown(tk.Frame):
             self._timer_id = None
         self.remaining_time = 0
         self._Update()
+
+    def Pause(self):
+        self._active = False
+        if self._timer_id is not None:
+            self.after_cancel(self._timer_id)
+            self._timer_id = None
 
     def SetTheme(front, back):
         self._label.config(fg = front, bg = back)

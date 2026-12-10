@@ -1,7 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
-from abc import ABC, abstractmethod
 import GUI.utils as u
 import GUI.Colors as gmc
 from GUI.tabs.gm_tab import BaseTab
@@ -9,244 +8,10 @@ import Bindings.RemexClient as Remex
 import Bindings.BMW as bmw
 from GUI.tabs.BMW.gm_bmw_diag import *
 from GUI.tabs.gm_timer import *
+from GUI.tabs.BMW.gm_bmw_widget import *
 from GUI.tabs.BMW.gm_bmw_sup import SuperCycle
-
-from collections import UserDict
-
-class CoilFieldMap(UserDict):
-    def __init__(self, *args, **kwargs):
-        self._by_id = {}
-        super().__init__(*args, **kwargs)
-
-    def __setitem__(self, coil, field):
-        super().__setitem__(coil, field)
-        self._by_id[coil.GetId()] = coil
-
-    def __delitem__(self, key):
-        coil = self._resolve(key)
-        del self._by_id[coil.GetId()]
-        super().__delitem__(coil)
-
-    def __getitem__(self, key):
-        return super().__getitem__(self._resolve(key))
-
-    def __contains__(self, key):
-        if isinstance(key, int):
-            return key in self._by_id
-        return super().__contains__(key)
-
-    def _resolve(self, key):
-        if isinstance(key, int):
-            if key not in self._by_id:
-                raise KeyError(f"No coil found with ID: {key}")
-            return self._by_id[key]
-        return key
-    def GetCoil(self, coil_id: int):
-        if coil_id not in self._by_id:
-            raise KeyError(f"No coil found with ID: {coil_id}")
-        return self._by_id[coil_id]
-
-class LockableButton(tk.Button, ABC):
-    def __init__(self, parent, **kwargs):
-        super().__init__(parent, kwargs)
-    def Lock(self):
-        self._entry.config(state="disable")
-    def Unlock(self):
-        self._entry.config(state="normal")
-
-class EnableButton(LockableButton):
-    def __init__(self, parent, coil: bmw.BMWCoils, sender: BMWMsgSender, **kwargs):
-        super().__init__(parent, command = self._on_press, **kwargs)
-        self._status_spec = {
-                bmw.TriggerState.Disable: {"relief":"raised", "bg":gmc.red_off, "text":"Trigger " + bmw.TriggerState.Disable.name + 'd'},
-                bmw.TriggerState.Enable:  {"relief":"sunken", "bg":gmc.green  , "text":"Trigger " + bmw.TriggerState.Enable.name + 'd'}
-        }
-        self._current = bmw.TriggerState.Disable.value
-
-        self._coil = coil
-        self._sender = sender
-        self.Update(bmw.TriggerState.Disable)
-    def _request_invert_state(self):
-        self._sender.SendUpdateMsg(self._coil, bmw.BMWSubSys.TRIG, bmw.TriggerState(self._current^1))
-    def _on_press(self):
-        self._request_invert_state()
-    def Update(self, state: bmw.TriggerState):
-            self._current=state.value
-            self.config(**self._status_spec[state])
-
-class LabeledEntry:
-    def __init__(self, parent, label, entry_val, unit: bmw.BMWUnits, enum_cls = None, rw="normal", options=None):
-        self._prev_val = entry_val.get()
-        self.enum_cls  = enum_cls
-        self._base_label = label
-
-        self._frame = tk.Frame(parent, bg = gmc.pewter)
-        self._frame.pack(anchor='w', pady=(5,5), fill='x', expand=True)
-
-        self._label = tk.Label(self._frame, text=label, font=("Arial", 10), bg = gmc.pewter)
-        self._label.pack(side='left', padx=(0,5), expand=False)
-        self.SetUnits(unit)
-
-        self._readback = None
-        self.modifiable= (rw != "readonly")
-        self._is_dropdown = (options is not None)
-
-        if self._is_dropdown:
-            self._entry = tk.OptionMenu(self._frame, entry_val, *options, command = lambda x: print(f"Selected  {x}"))
-            self._entry.config(width=10, font=("Arial", 10), anchor = 'w', state=rw)
-            self._entry['menu'].config(font=("Arial", 10))
-            self._entry.pack(side="right", fill='x', expand=True)
-        else:
-            if self.modifiable:
-                self._readback = tk.StringVar(self._frame)
-                self._rb = tk.Entry(self._frame, width=5, font=("Arial", 10), justify="center", textvariable=self._readback, state="readonly")
-                self._rb.pack(side="right", fill='x', expand=True)
-            else:
-                self._readback = entry_val
-
-            ## User Input validation
-            vcmd  = self._get_vcmd(parent, entry_val)
-            self._entry = tk.Entry(self._frame, width=10, font=("Arial", 10), justify="center", textvariable=entry_val, state=rw, validate="key" if vcmd else "none", validatecommand=vcmd)
-            self._entry.pack(side="right", fill='x', expand=True)
-
-        self._var = entry_val
-    def _get_vcmd(self, parent, var):
-        if isinstance(var, tk.IntVar):
-            return (parent.register(self._validate_int), "%P")
-        elif isinstance(var, tk.DoubleVar):
-            return (parent.register(self._validate_double), "%P")
-        return None
-
-    def _validate_int(self, text : str) -> bool:
-        if text in ("", "-"):
-            return True
-        try:
-            new_val = int(text)
-            self._prev_val = new_val
-            return True
-        except ValueError:
-            return False
-
-    def _validate_double(self, text : str) -> bool:
-        if text in ("", ".", "-", "-."):
-            return True
-        try:
-            new_val = float(text)
-            self._prev_val = new_val
-            return True
-        except ValueError:
-            return False
-
-    def _EnumValConvert(self, val):
-        if self.enum_cls is not None:
-            return self.enum_cls[val].value
-        return val
-    def _EnumStrConvert(self, val):
-        if self.enum_cls is not None:
-            return self.enum_cls[val].name
-        return val
-
-    def _GetEntryVal(self):
-        try:
-            val = self._var.get()
-        except:
-            val = self._prev_val
-            # Setting the value indirectly via Tk.IntVar resets the validate to None
-            self._var.set(val)
-            self._entry.config(validate="key")
-        return val
-
-    def Get(self):
-        return self._EnumValConvert(self._GetEntryVal())
-
-    def Lock(self):
-        locked_state = "disable" if self._is_dropdown else "readonly"
-        self._entry.config(state=locked_state)
-
-    def Unlock(self):
-        if not self.modifiable:
-            return
-        self._entry.config(state="normal")
-
-    def SetReadback(self, val):
-        if self._readback is not None:
-            self._readback.set(self._EnumStrConvert(0.0))
-
-    def SetUnits(self, unit: bmw.BMWUnits):
-        self._label.config(text = f"{self._base_label} {unit.name:>{5}}")
-
-
-class CoilFields:
-
-    def __init__(self, parent, coil: bmw.BMWCoils, sender: BMWMsgSender,width=20, row=0, col=0):
-        self.coil   = coil
-        self.sender = sender
-        self.frame = tk.Frame(parent, bg = gmc.pewter)
-        self.frame.grid(row=row, column=col, padx=5, pady=5, sticky="nsew")
-
-
-        title_frame = tk.Frame(self.frame, bg = gmc.steel)
-        title_frame.pack(fill='x')
-        self.label = tk.Label(title_frame, text=f"ID {coil.GetId()}: {coil.GetName()}", bg=gmc.steel)
-        self.label.pack(side = 'top', anchor='w',padx = (10,0), fill='x')
-
-        entry_frame = tk.Frame(self.frame, bg = gmc.pewter)
-        entry_frame.pack(fill='x')
-
-        fields_list = [
-                (bmw.BMWSubSys.FREQ, "Freq", "10"  , bmw.BMWUnits.Hz, None, "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.AMPL, "Ampl", "0.25", bmw.BMWUnits.A       , None, "normal", None, tk.DoubleVar),
-                (bmw.BMWSubSys.CYCL, "Cycles", "100" , bmw.BMWUnits.UNITLESS, None, "normal", None, tk.IntVar),
-                (bmw.BMWSubSys.STAT, "Status", bmw.CoilStatus.OFF.name,    bmw.BMWUnits.UNITLESS, bmw.CoilStatus, "readonly", None, tk.StringVar),
-                (bmw.BMWSubSys.WAVE, "Waveform", bmw.WaveformType.Sine.name, bmw.BMWUnits.UNITLESS, bmw.WaveformType, "normal", [w.name for w in bmw.WaveformType], tk.StringVar)
-        ]
-        self.entries = {}
-
-        for key, label, default, unit, enum_cls, rw, options, var_cls in fields_list:
-                if self.coil.GetType() is bmw.CoilType.Energy and label == "Ampl":
-                    unit = bmw.BMWUnits.MeV
-                var = var_cls(self.frame, value=default)
-                self.entries[key] = LabeledEntry(entry_frame, label, var, unit, enum_cls, rw=rw, options=options)
-
-
-        apply_frame = tk.Frame(self.frame, bg=gmc.pewter)
-        apply_frame.pack(fill='x')
-        self.apply_btn = LockableButton(apply_frame, text="Apply", width=10, font=("Arial", 10), command=self.Apply).pack(side = "left", fill='x', padx=(5,5), pady=(2,2), expand=True)
-
-        trigger_frame = tk.Frame(self.frame, bg=gmc.pewter)
-        trigger_frame.pack(fill='x', expand=True)
-        self.enable_btn = EnableButton(trigger_frame, coil, sender, width = 10,font=("Arial", 10))
-        self.enable_btn.pack(side='left', fill='x', padx=(5,5), pady=(1,0), expand=True)
-    
-    def Lock(self):
-        for entry in self.entries.values():
-          entry.Lock()
-        self.apply_btn.Lock()
-        self.enable_btn.Lock()
-        
-    def Unlock(self):
-        for entry in self.entries.values():
-          entry.Unlock()
-        self.apply_btn.Unlock()
-        self.enable_btn.Unlock()
-
-    def Apply(self):
-        print("Apply Button Pressed\n")
-        for key, entry in self.entries.items():
-            entry.Lock()
-            self.sender.SendUpdateMsg(self.coil, key, entry.Get())
-            entry.Unlock()
-    def Update(self, sys: BMWSubSys, val):
-        match sys:
-            case bmw.BMWSubSys.TRIG:
-                self.enable_btn.Update(bmw.TriggerState.Enable)
-            case bmw.BMWSubSys.WAVE:
-                self.entries[sys].SetReadback(val)
-                if self.coil.GetType() is not bmw.CoilType.Energy:
-                    self.entries[bmw.BMWSubSys.AMPL].SetUnits(bmw.WAVE_TO_UNIT_DICT[bmw.WaveformType(val)])
-            case _:
-                self.entries[sys].SetReadback(val)
-
+from GUI.Resources.gm_button import LockableButton, BinaryButton, LockBinaryButton
+from GUI.tabs.BMW.gm_bmw_coil import CoilPreview, CoilFieldMap, CoilFields
 
 class BeamMod(BaseTab):
   def __init__(self, tab):
@@ -257,7 +22,8 @@ class BeamMod(BaseTab):
      self.CoilManager = bmw.BeamModCoils()
      self.sender = bmw.BMWMsgSender()
      self.receiver = bmw.BMWMsgReceiver()
-     self._super_cycle = SuperCycle(self.sender, lambda msg: self.AddMsgToBox(msg))
+     self._super_cycle = SuperCycle(tab, self.sender, lambda msg: self.AddMsgToBox(msg))
+     self._super_cycle_active = False
      # Tmp Debug code
      #for coil in self.CoilManager:
         #self.coil_fields[coil] = True
@@ -294,32 +60,48 @@ class BeamMod(BaseTab):
   def CreateSuperCyclePanel(self, notebook, frame):
      ## SuperCycle Frame
      tab = tk.Frame(frame, bg="lightblue")
-     var = tk.StringVar(value="None")
      control_frame = tk.Frame(tab, bg = "lightblue")
      control_frame.pack(side="top", fill = 'x', pady=(5,5))
-     sup_cycl_en_btn  = u.BinaryButton(control_frame, "Disabled", "Enabled", self.StopSuperCycle, self.StartSuperCycle, width = 10,font=("Arial", 10))
-     sup_cycl_en_btn.pack(side='left', fill='x', padx=(2,0), pady=(1,0), expand=True)
+
+     self.sup_cycl_en_btn  = LockBinaryButton(control_frame, "Disabled", "Enabled", self._Btn_DisableSuperCycle, self._Btn_EnableSuperCycle, width = 10,font=("Arial", 10))
+     self.sup_cycl_en_btn.pack(side='left', fill='x', padx=(2,0), pady=(1,0), expand=True)
+
+     self.sup_cycle_start = LockableButton(control_frame, text="Start", font=("Arial", 10), command = self._Btn_StartSuperCycle, bg = gmc.green, relief = 'groove')
+     self.sup_cycle_start.pack(side = 'left', fill = 'x', padx=(2,0), pady=(1,0), expand=True)
+
+     self.sup_cycle_stop = LockableButton(control_frame, text="Stop", font=("Arial", 10), command = self._Btn_StopSuperCycle, bg = gmc.red_off, relief='groove')
+     self.sup_cycle_stop.pack(side = 'left', fill = 'x', padx=(2,0), pady=(1,0), expand=True)
+
+     self.sup_cycle_pause = LockableButton(control_frame, text="Pause", font=("Arial", 10), command = self._Btn_PauseSuperCycle, bg = gmc.timer_yellow, relief='groove')
+     self.sup_cycle_pause.pack(side = 'left', fill = 'x', padx=(2,0), pady=(1,0), expand=True)
+
+     sup_cycle_status = tk.StringVar()
+     sup_cycle_stat_lbl = tk.Label(control_frame, textvariable = sup_cycle_status, relief = 'sunken')
+     sup_cycle_stat_lbl.pack(side = 'left', fill = 'x', padx=(5,5), pady=(1,0), expand=True)
+
+     self._super_cycle.SetStatusVar(sup_cycle_status)
+
+
+     self._Btn_DisableSuperCycle()
 
      cycle_frame = tk.Frame(tab, bg = "lightblue")
      cycle_frame.pack(side="top", fill = 'x', pady=(2,0))
 
      left_controls = tk.Frame(cycle_frame, bg = "lightblue")
      left_controls.pack(side="left", fill = 'x', pady=(2,0))
-    
+
      btn_frame = tk.Frame(left_controls, bg = "lightblue")
      btn_frame.pack(side='top', fill = 'x', padx=(5,5), pady=(1,0))
 
      sup_cycl_diag = LockableButton(btn_frame, text="Sup. Cycle Config", font=("Arial", 10), bg = gmc.pewter, command=self._super_cycle_diag.ToggleDialogBox)
      sup_cycl_diag.pack(side='left', fill='x', padx=(5,5), pady=(1,0), expand=True)
-    
+
      refresh_btn = LockableButton(btn_frame, text=refresh, font=("Arial", 10),bg = gmc.pewter, command=self._RefreshPreview)
      refresh_btn.pack(side='left')
 
      timer_frame = tk.Frame(left_controls, bg = "lightblue")
      timer_frame.pack(side='top', fill = 'x', padx=(5,5), pady=(1,0))
      self.sup_cyc_timer = SimpleCountDown(timer_frame)
-     self.sup_cyc_timer.SetCallback(lambda : print("Hello timer callback"))
-     self.sup_cyc_timer.Start()
 
      self.CreateSuperCyclePreview(cycle_frame)
      notebook.add(tab, text="Super Cycle")
@@ -340,55 +122,97 @@ class BeamMod(BaseTab):
       for preview in self.previews:
           preview.Next()
       self._RefreshPreview()
-  def WaitForNextCycle(self):
-      wait_dur = 10
-      self.AddMsgToBox(f"Super Cycle Paused for [{FormatTime(wait_dur)}]")
-      self.sup_cyc_timer.Set(wait_dur)
-      self.sup_cyc_timer.SetCallback(lambda: self.RunSuperCycle())
-      self._NextSuperCycle()
+  def _Btn_EnableSuperCycle(self):
+      for coil_entry in self.coil_fields.values():
+          coil_entry.Lock()
+      self.sup_cycle_start.Unlock()
+      self.sup_cycle_stop.Lock()
+      self.sup_cycle_pause.Lock()
+  def _Btn_DisableSuperCycle(self):
+      for coil_entry in self.coil_fields.values():
+          coil_entry.Unlock()
+      self.sup_cycle_start.Lock()
+      self.sup_cycle_stop.Lock()
+      self.sup_cycle_pause.Lock()
+  def _Btn_StartSuperCycle(self):
+      self.sup_cycl_en_btn.Lock()
+      self.sup_cycle_start.Lock()
+      self.sup_cycle_stop.Unlock()
+      self.sup_cycle_pause.Unlock()
+      self._super_cycle_diag.Lock()
+      self._StartUpSuperCycle()
+  def _Btn_StopSuperCycle(self):
+      self.sup_cycl_en_btn.Unlock()
+      self.sup_cycle_start.Unlock()
+      self.sup_cycle_stop.Lock()
+      self.sup_cycle_pause.Lock()
+      self._super_cycle_diag.Unlock()
+      self.sup_cycle_pause.config(text="Pause", command = self._Btn_PauseSuperCycle)
+      self._super_cycle_active = False
+      self._super_cycle.ExitActive()
+  def _Btn_PauseSuperCycle(self):
+      # Pause logic goes here
+      self.sup_cycle_start.Unlock()
+      self.sup_cyc_timer.Pause()
+      self._super_cycle.EnterPause()
+      self.sup_cycle_pause.config(text="Resume", command = self._Btn_ResumeSuperCycle)
+  def _Btn_ResumeSuperCycle(self):
+      # Resume logic goes here
+      remaining_time = self.sup_cyc_timer.Get()
+      self._super_cycle.EnterActive(lambda: self._RunSuperCycle(remaining_time))
       self.sup_cyc_timer.Start()
+      self.sup_cycle_pause.config(text="Pause", command = self._Btn_PauseSuperCycle)
 
-  def StartSuperCycle(self):
-      #for coil in self.CoilManager:
-        #self.sender.SendUpdateMsg(coil, bmw.BMWSubSys.TRIG, bmw.TriggerState.Disable)
-      # Send Stuff to Coil
-      ncoil_active = 0
-      duration     = 0
+  def _StartUpSuperCycle(self):
+      print("Super Cycle StartUp called")
+      self._super_cycle_active = True
+      self._LoadSuperCycleConfig()
+      dur = self._super_cycle.GetDuration()
+      self._super_cycle.EnterActive(lambda: self._RunSuperCycle(dur))
+
+  def _LoadSuperCycleConfig(self):
       self._super_cycle.EnterConfig()
       for p in self.previews:
-          curr = p.Current()
-          if curr is not None:
-              ncoil_active += 1
-              coil_id, entry = curr
-              coil = self.coil_fields.GetCoil(coil_id)
-              amp  = entry.GetAmp()
-              duration = max(entry.GetDur(), duration)
-              self._super_cycle.AddActiveCoil(coil)
-              self._super_cycle.SetAmplitude(coil, amp)
+        curr = p.Current()
+        duration = 0.0
+        if curr is None:
+            return
+        coil_id, entry = curr
+        coil = self.coil_fields.GetCoil(coil_id)
+        amp  = entry.GetAmp()
+        self._super_cycle.AttachCoil(coil, amp)
+        duration = max(entry.GetDur(), duration)
+      self._super_cycle.SetDuration(duration)
 
-      self._super_cycle.SetCycleDur(duration)
-      if ncoil_active == 0:
-        self._super_cycle.Disable()
-        self.AddMsgToBox("Error: No Coils Selectect for Super Cycle")
-        return
-      self.RunSuperCycle(duration)
-
-      # I want to wait for a response before setting
-      # Beam mod to active
-      # Send Stuff to Remex
-      # Disable FFB
-      self.RunSuperCycle(duration)
-
-  def RunSuperCycle(self, duration: int):
+  def _RunSuperCycle(self, duration: int):
+      ###############
+      # Disable FFB #
+      ###############
       self.sup_cyc_timer.Set(duration)
-      self.sup_cyc_timer.SetCallback(lambda: self.WaitForNextCycle())
+      self.sup_cyc_timer.SetCallback( self.WaitForNextCycle )
       self.sup_cyc_timer.Start()
       self.AddMsgToBox(f"Super Cycle Enabled: Cycle Duration [{FormatTime(duration)}]")
 
-  def StopSuperCycle(self):
-      self.AddMsgToBox("Super Cycle Disabled")
-      self.sup_cyc_timer.Stop()
-      self.sup_cyc_timer.SetCallback(lambda: self.StartSuperCycle())
+  def WaitForNextCycle(self):
+      self._super_cycle.ExitActive()
+      ###############
+      # Enable  FFB #
+      ###############
+
+      self._NextSuperCycle()
+      self._LoadSuperCycleConfig()
+      dur = self._super_cycle.GetDuration()
+
+      wait_dur = 10
+      self.AddMsgToBox(f"Super Cycle Paused for [{FormatTime(wait_dur)}]")
+      self.sup_cyc_timer.Set(wait_dur)
+      ## I heard you liked lambdas...
+      self.sup_cyc_timer.SetCallback(
+              lambda: self._super_cycle.EnterActive(
+                  lambda: self._RunSuperCycle(dur)) )
+      self.sup_cyc_timer.Start()
+      self._super_cycle.EnterPause()
+
 
   def DrawSupCycleList(self, frame):
       for widget in frame.winfo_children():
@@ -447,7 +271,7 @@ class BeamMod(BaseTab):
               self.AddMsgToBox("COMMAND MSG handling not implemented")
           case bmw.BMWMsgType.UPDATE:
               self.coil_fields[coil].Update(msg_sys, content)
-              self._super_cycle.HandleBMWMsg(coil, msg_sys, content)
+              self._super_cycle.HandleMsg(coil, msg_sys, content)
           case bmw.BMWMsgType.ERROR:
               #self.AddMsgToBox("ERROR MSG handling not implemented")
               pass
