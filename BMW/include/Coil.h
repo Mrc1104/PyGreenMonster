@@ -8,6 +8,7 @@
 #include "TriggerState.h"
 #include "Sender.h"
 #include "BMWMessages.h"
+#include "TrigStateController.h"
 
 namespace BMW
 {
@@ -15,12 +16,13 @@ namespace BMW
 	{
 		Meta const& meta_;
 		Sender<BMWMsg> sender_;
-		State state_;
+		// State state_;
 		Waveform wave_;
 		Amplitude ampl_;
 		Cycles cycles_;
 		Frequency freq_;
-		TriggerState trig_;
+		// TriggerState trig_;
+		TrigStateController trig_state_;
 
 		bool isEnergyModulator() const;
 	public:

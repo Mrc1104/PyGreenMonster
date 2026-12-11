@@ -230,12 +230,19 @@ class CoilFields:
             entry.Unlock()
     def Update(self, sys: BMWSubSys, val):
         match sys:
-            case bmw.BMWSubSys.TRIG:
-                self.enable_btn.Update(bmw.TriggerState(val))
+            case bmw.BMWSubSys.STAT:
+                val = bmw.CoilStatus(val)
+                if val == bmw.CoilStatus.TRIGGER:
+                    self.enable_btn.Update(bmw.TriggerState.Enable)
+                else:
+                    self.enable_btn.Update(bmw.TriggerState.Disable)
+                self.entries[sys].SetReadback(val)
             case bmw.BMWSubSys.WAVE:
                 self.entries[sys].SetReadback(val)
                 if self.coil.GetType() is not bmw.CoilType.Energy:
                     self.entries[bmw.BMWSubSys.AMPL].SetUnits(bmw.WAVE_TO_UNIT_DICT[bmw.WaveformType(val)])
+            case bmw.BMWSubSys.TRIG:
+                pass
             case _:
                 self.entries[sys].SetReadback(val)
 

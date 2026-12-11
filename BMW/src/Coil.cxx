@@ -5,20 +5,22 @@ using namespace BMW;
 Coil::Coil(Meta const& meta, Sender<BMWMsg> sender)
 : meta_(meta)
 , sender_(sender)
-, state_(this , sender)
+// , state_(this , sender)
 , wave_(this  , sender)
 , ampl_(this  , sender)
 , cycles_(this, sender)
 , freq_(this  , sender)
-, trig_(this  , sender)
+// , trig_(this  , sender)
+, trig_state_(this, sender)
 {
 	auto pv = meta_.GetPV();
-	state_.Attach(pv);
+	// state_.Attach(pv);
 	wave_.Attach(pv);
 	ampl_.Attach(pv);
 	cycles_.Attach(pv);
 	freq_.Attach(pv);
-	trig_.Attach(pv);
+	// trig_.Attach(pv);
+	trig_state_.Attach(pv);
 	if(isEnergyModulator()) {
 		ampl_.SetEnergyBounds();
 	}
@@ -61,7 +63,7 @@ void Coil::SetCycles(std::size_t const input)
 
 void Coil::SetTriggerState(TrigState const state)
 {
-	trig_.Broadcast(state);
+	trig_state_.SetState(state);
 }
 
 void Coil::SetAmplitude(Message& msg)
@@ -136,12 +138,12 @@ void Coil::RequestCycles()
 }
 void Coil::RequestTriggerState()
 {
-	trig_.GetRemote();	
+	// trig_.GetRemote();	
 }
 
 void Coil::RequestStatus()
 {
-	state_.GetRemote();	
+	// state_.GetRemote();	
 }
 
 

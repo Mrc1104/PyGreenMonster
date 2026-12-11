@@ -25,7 +25,7 @@ class BeamMod(BaseTab):
      self.msg_check_id = None
      self._super_cycle = SuperCycle(tab, self.sender, lambda msg: self.AddMsgToBox(msg))
      self._super_cycle_active = False
-     self._SUPER_CYCLE_WAIT_DURATION = 10
+     self._SUPER_CYCLE_WAIT_DURATION = 60
      # Tmp Debug code
      #for coil in self.CoilManager:
         #self.coil_fields[coil] = True
@@ -289,8 +289,7 @@ class BeamMod(BaseTab):
           case bmw.BMWMsgType.COMMAND:
               self.AddMsgToBox("COMMAND MSG handling not implemented")
           case bmw.BMWMsgType.UPDATE:
-              self.coil_fields[tmp].Update(msg_sys, content)
-              self._super_cycle.HandleMsg(coil, msg_sys, content)
+              self.ProcessUpdateMsg(tmp, msg_sys, content)
           case bmw.BMWMsgType.ERROR:
               #self.AddMsgToBox("ERROR MSG handling not implemented")
               pass
@@ -299,6 +298,28 @@ class BeamMod(BaseTab):
           case _:
               self.AddMsgToBox("Unknown message type!")
       return
+  def ProcessUpdateMsg(self, coil, msg_sys, content):
+    match msg_sys:
+        case bmw.BMWSubSys.FREQ:
+            pass
+        case bmw.BMWSubSys.AMPL:
+            pass
+        case bmw.BMWSubSys.CYCL:
+            pass
+        case bmw.BMWSubSys.WAVE:
+            pass
+        case bmw.BMWSubSys.TRIG:
+            pass
+        case bmw.BMWSubSys.STAT:
+            pass
+        case bmw.BMWSubSys.ERRO:
+            pass
+        case _:
+            self.AddMsgToBox(f"Unknown UPDATE MSG sub system sub_sys = {msg_sys}")
+            return
+    self.coil_fields[coil].Update(msg_sys, content)
+    self._super_cycle.HandleMsg(coil, msg_sys, content)
+
   def CleanUp(self):
      if self.msg_check_id is not None:
         self.after_cancel(self.msg_check_id)
