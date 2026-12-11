@@ -224,7 +224,6 @@ class CoilFields:
         self.enable_btn.Unlock()
 
     def Apply(self):
-        print("Apply Button Pressed\n")
         for key, entry in self.entries.items():
             entry.Lock()
             self.sender.SendUpdateMsg(self.coil, key, entry.Get())
@@ -232,7 +231,7 @@ class CoilFields:
     def Update(self, sys: BMWSubSys, val):
         match sys:
             case bmw.BMWSubSys.TRIG:
-                self.enable_btn.Update(bmw.TriggerState.Enable)
+                self.enable_btn.Update(bmw.TriggerState(val))
             case bmw.BMWSubSys.WAVE:
                 self.entries[sys].SetReadback(val)
                 if self.coil.GetType() is not bmw.CoilType.Energy:

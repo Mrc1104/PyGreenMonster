@@ -38,22 +38,19 @@ class SingleSetVar:
 
 
 class SuperCycleActiveCoil:
-    def __init__(self, coil: BeamModCoils, ampl: float):
-        self._coil     = SingleSetVar(coil, True)
+    def __init__(self, ampl: float):
         self._ampl     = SingleSetVar(ampl, True)
         self._ampl_confirmed = False
         self._trig_confirmed = False
     def GetAmpl(self):
         return self._ampl.GetVal()
-    def GetCoil(self):
-        return self._coil.GetVal()
     def ConfirmAmpl(self, confirm: bool):
         self._ampl_confirmed = confirm
     def ConfirmTrig(self, confirm: bool):
         self._trig_confirmed = confirm
-    def IsTrigConfrimed(self) -> bool:
+    def IsTrigConfirmed(self) -> bool:
         return self._trig_confirmed
-    def IsAmplConfrimed(self) -> bool:
+    def IsAmplConfirmed(self) -> bool:
         return self._ampl_confirmed
 
 
@@ -69,40 +66,78 @@ class SuperCycle(tk.Frame):
         self._state     = SuperCycleState.OFF
         self._state_var = None
         self._state_before_pause = None
-        self._active_coils = []
+        self._active_coils = {}
         self._cycle_dur    = SingleSetVar()
     def _SendMsgToBox(self, msg: str):
         if self._msg_reporting:
             self._msg_reporting(msg)
     def HandleMsg(self, coil: BeamModCoils, msg_sys: BMWSubSys, content):
+      print(f"Sup Cycle: HandleMsg received msg_sys: {BMWSubSys(msg_sys).name} with content {content}")
+      msg_sys = BMWSubSys(msg_sys)
       match msg_sys:
           case BMWSubSys.AMPL:
-            self._HandleAmplUpdate(coil, ampl)
+            print("UHH HELLO AMPL HandleMsg")
+            self._HandleAmplUpdate(coil, content)
           case BMWSubSys.TRIG:
-            self._HandleTrigUpdate(ampl)
+            print("UHH HELLO trig HandleMsg")
+            self._HandleTrigUpdate(coil, content)
           case _:
+              print("UHH HELLO HandleMsg")
               pass
     def _RequestTriggerState(self, trig_state: TriggerState):
-        for active in self._active_coils:
-            self._sender.SendUpdateMsg(active.GetCoil(), BMWSubSys.TRIG, trig_state)
+        for coil, active in self._active_coils.items():
+            self._sender.SendUpdateMsg(coil, BMWSubSys.TRIG, trig_state)
+    def _RequestAmpl(self):
+        for coil, active in self._active_coils.items():
+            self._sender.SendUpdateMsg(coil, BMWSubSys.AMPL, active.GetAmpl())
+
 
     def _HandleTrigUpdate(self, coil, trig_state: TriggerState):
-        for active in self._active_coils:
-            if active.GetCoil() == coil:
+        trig_state = TriggerState(trig_state)
+        print(f"_HandleTrigUpdate received trigger state {trig_state.name}")
+        for active_coil, active in self._active_coils.items():
+            if  active_coil == coil:
                 if trig_state == TriggerState.Enable:
+                    print(f"_HandleTrigUpdate trig_state == TriggerState.Enable")
                     active.ConfirmTrig(True)
                 else:
-                    active.ConfirmTrig(False)
+                    print(f"_HandleTrigUpdate trig_state != TriggerState.Enable")
+                    active.ConfirmTrig(True)
+                    # active.ConfirmTrig(False)
+            else:
+                print(f"Coil not found: {coil.GetName()}")
     def _HandleAmplUpdate(self, coil, ampl: float):
-        for active in self._active_coils:
-            if active.GetCoil() == coil and active.GetAmpl() == ampl:
+        print(f"_HandleAmplUpdate received ampl {ampl}")
+        for active_coil, active in self._active_coils.items():
+            print(f"_HandleAmplUpdate received ampl {ampl} in for loop")
+            if active_coil == coil:# and active.GetAmpl() == ampl:
+                print(f"_HandleAmplUpdate received ampl {ampl} in if word")
                 active.ConfirmAmpl(True)
+            else:
+                print("Active coil did not match???")
     def _CheckConfigStatus(self) -> bool:
         # DEBUG: DELETE ME
-        return True
-        for active in self._active_coils:
-            if not active.IsAmplConfrimed() or not active.IsTrigConfirmed():
+        #return True
+        for active in self._active_coils.values():
+            if not active.IsTrigConfirmed():
+                print(f"Trig is not confirmed")
                 return False
+            if not active.IsAmplConfirmed():
+                print(f"Amp is not confirmed, active_coils size = {len(self._active_coils)}")
+                return False
+        return True
+    def _CheckAmplStatus(self)->bool:
+        for active in self._active_coils.values():
+            if not active.IsAmplConfirmed():
+                print(f"Trig is not confirmed")
+                return False
+        return True
+    def _CheckTrigStatus(self)->bool:
+        for active in self._active_coils.values():
+            if not active.IsTrigConfirmed():
+                print(f"Amp is not confirmed, active_coils size = {len(self._active_coils)}")
+                return False
+        return True
 
     def SetStatusVar(self, var: tk.StringVar):
         self._state_var = var
@@ -120,13 +155,17 @@ class SuperCycle(tk.Frame):
         if self._state == SuperCycleState.OFF or self._state == SuperCycleState.ACTIVE:
             return
         if self._enter_state_id is not None:
-            self._RequestTriggerState(TriggerState.Enable)
             self.after_cancel(self._enter_state_id)
             self._enter_state_id = None
-        if not self._CheckConfigStatus():
+        if not self._CheckAmplStatus():
+            self._RequestAmpl()
+            self._enter_state_id = self.after(3000, self.EnterActive, callback)
+            self._SendMsgToBox("Super Cycle: Waiting for Ampl Tx Acknowledgement")
+        elif not self._CheckTrigStatus():
+            self._RequestTriggerState(TriggerState.Enable)
             self._ChangeState( SuperCycleState.WAITING_FOR_TX )
-            self._enter_state_id = self.after(250, self.EnterActive, callback)
-            self._SendMsgToBox("Super Cycle: Waiting for Tx Acknowledgement")
+            self._enter_state_id = self.after(3000, self.EnterActive, callback)
+            self._SendMsgToBox("Super Cycle: Waiting for Trig Tx Acknowledgement")
         else:
             self._ChangeState( SuperCycleState.ACTIVE )
             self._SendMsgToBox("Super Cycle: Entering ACTIVE mode")
@@ -136,7 +175,6 @@ class SuperCycle(tk.Frame):
        if self._enter_state_id is not None:
            self.after_cancel(self._enter_state_id)
            self._enter_state_id = None
-       self._RequestTriggerState(TriggerState.Disable)
        self._ResetConfig()
        self._ChangeState( SuperCycleState.OFF )
        self._SendMsgToBox("Super Cycle: Exiting...")
@@ -153,9 +191,12 @@ class SuperCycle(tk.Frame):
     def AttachCoil(self, coil: BeamModCoils, ampl: float):
         if self._state != SuperCycleState.CONFIG:
             return
-        self._active_coils.append( SuperCycleActiveCoil(coil, ampl) )
+        if coil in self._active_coils:
+            return
+        self._active_coils[coil] =  SuperCycleActiveCoil(ampl)
+        self._RequestAmpl()
         self._sender.SendUpdateMsg(coil, BMWSubSys.AMPL, ampl)
-        self._sender.SendUpdateMsg(coil, BMWSubSys.CYCL, 511)
+        self._sender.SendUpdateMsg(coil, BMWSubSys.CYCL, 80)
         self._SendMsgToBox(f"Super Cycle: Loading Coil {coil.GetName()}")
 
     def SetDuration(self, dur: int):
@@ -169,6 +210,7 @@ class SuperCycle(tk.Frame):
     def _ResetConfig(self):
        if self._state == SuperCycleState.ACTIVE:
             return
+       self._RequestTriggerState(TriggerState.Disable)
        self._active_coils.clear()
        self._cycle_dur.Reset()
     def GetState(self):

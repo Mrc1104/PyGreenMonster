@@ -90,11 +90,13 @@ class LabeledEntry:
 
     def _EnumValConvert(self, val):
         if self.enum_cls is not None:
+            print(f" _EnumValConvert[{val}] = {self.enum_cls[val]}")
             return self.enum_cls[val].value
         return val
     def _EnumStrConvert(self, val):
         if self.enum_cls is not None:
-            return self.enum_cls[val].name
+            print(f" _EnumValConvert({val}) = {self.enum_cls(val)}")
+            return self.enum_cls(val).name
         return val
 
     def _GetEntryVal(self):
@@ -121,7 +123,7 @@ class LabeledEntry:
 
     def SetReadback(self, val):
         if self._readback is not None:
-            self._readback.set(self._EnumStrConvert(0.0))
+            self._readback.set(self._EnumStrConvert(val))
 
     def SetUnits(self, unit: bmw.BMWUnits):
         self._label.config(text = f"{self._base_label} {unit.name:>{5}}")

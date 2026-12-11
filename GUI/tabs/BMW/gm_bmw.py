@@ -22,9 +22,10 @@ class BeamMod(BaseTab):
      self.CoilManager = bmw.BeamModCoils()
      self.sender = bmw.BMWMsgSender()
      self.receiver = bmw.BMWMsgReceiver()
+     self.msg_check_id = None
      self._super_cycle = SuperCycle(tab, self.sender, lambda msg: self.AddMsgToBox(msg))
      self._super_cycle_active = False
-     self._SUPER_CYCLE_WAIT_DURATION = 480
+     self._SUPER_CYCLE_WAIT_DURATION = 10
      # Tmp Debug code
      #for coil in self.CoilManager:
         #self.coil_fields[coil] = True
@@ -44,6 +45,8 @@ class BeamMod(BaseTab):
      self.CreateCoilPanel(bottom_frame)
      self._super_cycle_diag = SuperCycleDialog(bottom_frame, self)
      self.CreateNotebookPanels(bottom_frame)
+
+
      self.CheckForMsg()
 
   def CreateCoilPanel(self, frame):
@@ -275,24 +278,31 @@ class BeamMod(BaseTab):
           self.AddMsgToBox(self.receiver.FormatParsedMsg(coil, msg_type, msg_sys, content))
           self.ProcessMsg(coil, msg_type, msg_sys, content)
           bmw.DeleteMsg(msg)
-    self.after(250, self.CheckForMsg)
+    self.msg_check_id = self.after(250, self.CheckForMsg)
 
   def ProcessMsg(self, coil: int | None, msg_type: bmw.BMWMsgType, msg_sys: bmw.BMWSubSys, content: int | float | str):
+      tmp = bmw.BMWCoils(coil)
+      print(f"msg sys = {msg_sys.name} content = {content}")
       match msg_type:
           case bmw.BMWMsgType.REQUEST:
               self.AddMsgToBox("REQUEST MSG handling not implemented")
           case bmw.BMWMsgType.COMMAND:
               self.AddMsgToBox("COMMAND MSG handling not implemented")
           case bmw.BMWMsgType.UPDATE:
-              self.coil_fields[coil].Update(msg_sys, content)
+              self.coil_fields[tmp].Update(msg_sys, content)
               self._super_cycle.HandleMsg(coil, msg_sys, content)
           case bmw.BMWMsgType.ERROR:
               #self.AddMsgToBox("ERROR MSG handling not implemented")
               pass
+          case bmw.BMWMsgType.ACK:
+              self._super_cycle.HandleMsg(coil, msg_sys, content)
           case _:
               self.AddMsgToBox("Unknown message type!")
       return
   def CleanUp(self):
+     if self.msg_check_id is not None:
+        self.after_cancel(self.msg_check_id)
+        self.msg_check_id = None
      self.CoilManager.Close()
         
         

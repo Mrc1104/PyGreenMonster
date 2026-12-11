@@ -167,7 +167,7 @@ class BMWCoils:
         return self.obj
     def __hash__(self) -> int:
         # Dict key hashing scheme
-        return hash(self.obj)
+        return self.id
 
     def __eq__(self, other: object) -> bool:
         # Dict key equality scheme
