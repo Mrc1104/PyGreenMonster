@@ -32,6 +32,7 @@ namespace BMW
 	template<>
 	struct WaveformTypeTraits<WaveformType::Ramp>
 	{
+		// adaq1 does not have write access to Ramp
 		static constexpr std::string_view EPIC_PV_SUFFIX{":RAMPWAVE"};
 		static constexpr std::string_view WAVE_NAME{"Ramp"};
 		static constexpr int ENABLE  = 1;
@@ -69,6 +70,9 @@ namespace BMW
 		void Attach(std::string_view pv);
 		void Broadcast(WaveformType const& wave);
 		void GetRemote();
+
+		void Enable();
+		void Disable();
 	};
 
 
@@ -89,7 +93,9 @@ namespace BMW
 	template<WaveformType Type>
 	void ConcreteWaveform<Type>::Update(int const& data)
 	{
-		sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Stat, CreateMessage(data)));
+		if( data == WaveformTypeTraits<Type>::ENABLE ) {
+			sender_.send(CreateBMWMessage(parent_, BMWMsgtype::Update, Wave, CreateMessage(static_cast<int>(Type))));
+		}
 	}
 
 	template<WaveformType Type>
@@ -117,12 +123,18 @@ namespace BMW
 	void ConcreteWaveform<Type>::WriteAcknowledgement(int status, int data)
 	{
 		AsyncCallbackHandler(parent_, sender_, Wave, status, data, "Write Ack: ");
+		if( data == WaveformTypeTraits<Type>::ENABLE ) {
+			AsyncCallbackHandler(parent_, sender_, Wave, status, static_cast<int>(data), "Write Ack: ");
+		}
 	}
 
 	template<WaveformType Type>
 	void ConcreteWaveform<Type>::ReadAcknowledgement(int status, int data)
 	{
-		AsyncCallbackHandler(parent_, sender_, Wave, status, data, "Read Ack: ");
+		AsyncCallbackHandler(parent_, sender_, Wave, status, data, "Write Ack: ");
+		if( data == WaveformTypeTraits<Type>::ENABLE ) {
+			AsyncCallbackHandler(parent_, sender_, Wave, status, static_cast<int>(data), "Read Ack: ");
+		}
 	}
 
 };

@@ -20,12 +20,13 @@ void Waveform::Broadcast(WaveformType const& wave)
 	// Not sure, will toggle both
 	switch(wave) {
 		case WaveformType::Sine:
-			sine_.Enable();
-			ramp_.Disable();
+			Enable();
 			break;
 		case WaveformType::Ramp:
-			ramp_.Enable();
-			sine_.Disable();
+			// Disable();
+ 			sender_.send(
+					CreateBMWMessage(parent_, Error, Wave, CreateMessage("adaq1 cannot enable Ramp waveform"))
+			);
 			break;
 		default:
  			sender_.send(
@@ -39,4 +40,15 @@ void Waveform::GetRemote()
 {
 	sine_.GetRemote();
 	ramp_.GetRemote();
+}
+
+void Waveform::Enable()
+{
+	sine_.Enable();
+	// ramp_.Disable();
+}
+void Waveform::Disable()
+{
+	ramp_.Enable();
+	// sine_.Disable();
 }
