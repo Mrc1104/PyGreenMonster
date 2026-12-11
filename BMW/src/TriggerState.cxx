@@ -4,21 +4,21 @@ using namespace BMW;
 TriggerState::TriggerState(Coil* coil, Sender<BMWMsg> sender)
 : parent_(coil)
 , sender_(sender)
-, enable_(coil , sender)
-, disable_(coil, sender)
+, enable_btn_(coil , sender)
+, disable_btn_(coil, sender)
 {}
 
 
 TriggerState::TriggerState(TriggerState const& other)
-: enable_(other.enable_)
-, disable_(other.disable_)
+: enable_btn_(other.enable_btn_)
+, disable_btn_(other.disable_btn_)
 { }
 
 
 void TriggerState::Attach(std::string_view pv)
 {
-	enable_.Attach(pv);	
-	disable_.Attach(pv);	
+	enable_btn_.Attach(pv);	
+	disable_btn_.Attach(pv);	
 }
 void TriggerState::Broadcast(TrigState const& state)
 {
@@ -28,12 +28,10 @@ void TriggerState::Broadcast(TrigState const& state)
 	// Not sure, will toggle both
 	switch(state) {
 		case TrigState::BMWEnable:
-			enable_.Enable();
-			disable_.Disable();
+			Enable();
 			break;
 		case TrigState::BMWDisable:
-			disable_.Enable();
-			enable_.Disable();
+			Disable();
 			break;
 		default:
  			sender_.send(
@@ -45,6 +43,21 @@ void TriggerState::Broadcast(TrigState const& state)
 
 void TriggerState::GetRemote()
 {
-	enable_.GetRemote();
-	disable_.GetRemote();
+	enable_btn_.GetRemote();
+	disable_btn_.GetRemote();
 }
+
+void TriggerState::Enable()
+{
+	// Writing a 1 to STARTBTN 
+	// writes a 0 to STOPBTN
+	enable_btn_.Enable();
+}
+
+void TriggerState::Disable()
+{
+	// Writing a 1 to STOPBTN 
+	// writes a 0 to startBTN
+	disable_btn_.Enable();
+}
+
