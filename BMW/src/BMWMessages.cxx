@@ -32,6 +32,7 @@ const char* stringify(BMWMsgtype type)
 		case BMWMsgtype::Command: str = "Command"; break;
 		case BMWMsgtype::Update : str = "Update" ; break;
 		case BMWMsgtype::Error  : str = "Error"  ; break;
+		case BMWMsgtype::Ack    : str = "Ack"    ; break;
 	}
 	return str;
 }

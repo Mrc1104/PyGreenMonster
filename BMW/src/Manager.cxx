@@ -37,6 +37,8 @@ Manager::CoilMemManager::CoilMemManager(Sender<BMWMsg> sender)
 	auto view = MetaData::Instance().GetHallA();
 	items_ = static_cast<std::size_t>( std::ranges::distance(view) );
 	if( items_ == 0) return;
+	// DEBUG: TODO DELTE ME
+	items_ = 1;
 	coils_ = static_cast<Coil*>( std::malloc(items_ * sizeof(Coil)) );
 	if(!coils_) {
 		items_ = 0;
@@ -45,6 +47,8 @@ Manager::CoilMemManager::CoilMemManager(Sender<BMWMsg> sender)
 	std::size_t idx = 0;
 	for(auto& data : view) {
 		new (coils_ + idx++) Coil(data, sender);
+		// DEBUG: TODO DELETE ME
+		break;
 	}
 }
 

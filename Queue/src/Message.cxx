@@ -4,25 +4,22 @@
 void DeleteMessage(Message& msg) noexcept {
     switch (msg.type) {
         case MessageType::Int:
-			std::cout << "Deleting int msg\n";
             MessageTypeTraits<int>::Destroy(msg.payload);
             break;
         case MessageType::Double:
-			std::cout << "Deleting dbl msg\n";
             MessageTypeTraits<double>::Destroy(msg.payload);
             break;
         case MessageType::String:
-			std::cout << "Deleting str msg\n";
             MessageTypeTraits<char*>::Destroy(msg.payload);
             break;
     }
 	return;
 }
 
-Message CreateIntMsg(int msg)          {std::cout << "Creating int msg\n";  return CreateMessage(msg); }
-Message CreateDblMsg(double msg)       {std::cout << "Creating dbl msg\n";  return CreateMessage(msg); }
-Message CreateStrMsg(const char* msg)  {std::cout << "Creating str msg\n";  return CreateMessage(msg); }
-void DeleteMessage(Message* msg)       { DeleteMessage(*msg);   }
+Message CreateIntMsg(int msg)          { return CreateMessage(msg); }
+Message CreateDblMsg(double msg)       { return CreateMessage(msg); }
+Message CreateStrMsg(const char* msg)  { return CreateMessage(msg); }
+void DeleteMessage(Message* msg)       { DeleteMessage(*msg);       }
 
 void PrintMessage(Message* msg)
 {

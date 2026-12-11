@@ -278,7 +278,7 @@ class BeamMod(BaseTab):
           self.AddMsgToBox(self.receiver.FormatParsedMsg(coil, msg_type, msg_sys, content))
           self.ProcessMsg(coil, msg_type, msg_sys, content)
           bmw.DeleteMsg(msg)
-    self.msg_check_id = self.after(250, self.CheckForMsg)
+    self.msg_check_id = self.after(33, self.CheckForMsg)
 
   def ProcessMsg(self, coil: int | None, msg_type: bmw.BMWMsgType, msg_sys: bmw.BMWSubSys, content: int | float | str):
       tmp = bmw.BMWCoils(coil)
