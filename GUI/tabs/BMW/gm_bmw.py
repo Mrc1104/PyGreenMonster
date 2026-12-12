@@ -14,9 +14,14 @@ from GUI.Resources.gm_button import LockableButton, BinaryButton, LockBinaryButt
 from GUI.tabs.BMW.gm_bmw_coil import CoilPreview, CoilFieldMap, CoilFields
 
 class BeamMod(BaseTab):
-  def __init__(self, tab):
+  def __init__(self, tab, rocname, cMsg_server):
      super().__init__(tab)
     ## Member vars
+     self.remex = Remex.RemexClient(Remex.RemexClientLib, bytes(rocname, "utf-8"), cMsg_server);
+     print(f" GetBMWValue == {bmw.GetBMWValue(self.remex.GetClient(), bmw.BMWDataEnum.BMW_PHASE_CNT)}")
+     print(f" SetBMWValue == {bmw.SetBMWValue(self.remex.GetClient(), bmw.BMWDataEnum.BMW_PHASE_CNT, 50)}")
+     print(f" GetBMWValue == {bmw.GetBMWValue(self.remex.GetClient(), bmw.BMWDataEnum.BMW_PHASE_CNT)}")
+
      self.coil_fields= CoilFieldMap()
      self.waveforms = ['Sine', 'Ramp']
      self.CoilManager = bmw.BeamModCoils()

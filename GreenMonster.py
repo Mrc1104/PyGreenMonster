@@ -28,9 +28,11 @@ class GreenMonster:
         self.bm_test_setting = tk.StringVar()
         self.clean_setting = tk.StringVar()
         self.get_green_monster_style()
+
         # Example: self.cmsg   = CMsgServer(RemexClientLib,            CMsgHost             ,          CMsgPassword              )
         # Example: self.cmsg   = CMsgServer(RemexClientLib, bytes("adaq1.jlab.org", "utf-8"), bytes("MollerIntegrating", "utf-8"))
-        #self.cmsg = Remex.CMsgServer(Remex.RemexClientLib, None, None)
+        self.cmsg = Remex.CMsgServer(Remex.RemexClientLib, bytes("adaqeb3.jlab.org", "utf-8"), bytes("MollerCH", "utf-8"))
+
         self.create_footer()
         self.create_widgets()
 
@@ -74,15 +76,14 @@ class GreenMonster:
         tab_control = ttk.Notebook(self.win)
         tab_control.pack(side="top",expand=True, fill="both")
         tab_titles = [#('ScanUtil', scan_util.ScanUtil),
-                      ('bmw', beam_mod.BeamMod), 
-                      ('EX' , example.Example)]
+                      ('bmw', beam_mod.BeamMod)]
                       #('ScanUtil', scan_util.ScanUtil)]
                       #('Expert', self.expert_tab)]
         for title, fn in tab_titles:
             tab = ttk.Frame(tab_control, style="My.TFrame")
             tab_control.add(tab, text=title)
-            if "ScanUtil" in title:
-              fn(tab,self, "ROC-isb")
+            if "ScanUtil" or "bmw" in title:
+              fn(tab, "chROC", self.cmsg)
             else:
               fn(tab)
     def create_footer(self):

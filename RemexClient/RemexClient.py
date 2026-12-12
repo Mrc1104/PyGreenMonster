@@ -65,6 +65,8 @@ class RemexClient(ctypes.Structure):
         self.Send       = wrap_function(lib,"SendCommand"  , RemexReturnVal, [OpaquePointer, ctypes.c_char_p, ctypes.c_int])
         self.Client     = self.CreateFunc(RemexHost, CMsgServer.Server)
         print(f"PYTHON: Creating Remex Client: Host = {RemexHost}")
+    def GetClient(self):
+        return ctypes.c_void_p(self.Client.value)
     def __del__(self):
         self.CleanupFunc(self.Client)
     def send(self, cmd, remex_type):

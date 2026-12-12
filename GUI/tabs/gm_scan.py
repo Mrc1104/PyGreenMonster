@@ -21,8 +21,8 @@ SCN_INT_CLN	=1
 SCN_INT_NOT	=0
 
 class ScanUtil(tk.Frame):
-  def __init__(self, tab, gm, rocname):
-    self.remex = Remex.RemexClient(Remex.RemexClientLib, bytes(rocname, "utf-8"), gm.cmsg);
+  def __init__(self, tab, rocname, cMsg_server):
+    self.remex = Remex.RemexClient(Remex.RemexClientLib, bytes(rocname, "utf-8"), cMsg_server);
     print(f"Connecting to Remex Client on {rocname}")
     self.util_frame = tk.LabelFrame(tab, text='SCAN UTILITY', bg=gmc.green)
     self.GM = gm

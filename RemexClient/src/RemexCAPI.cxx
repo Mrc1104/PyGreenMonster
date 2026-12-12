@@ -1,4 +1,4 @@
-#include "c_api.h"
+#include "RemexCAPI.h"
 #include <string>
 #include <cMsg.h>
 #include "remexLib.h" // enum varReturnType, struct varReturnVal

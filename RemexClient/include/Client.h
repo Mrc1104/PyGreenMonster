@@ -55,7 +55,7 @@ namespace RemexClient
 		auto msg = CreateSendMsg(::remexGetType::rExecuteFunction, name, command, T);
 		auto replyMsg = CreateReplyMessage();
   		int status = ::cMsgSendAndGet(handle, msg, &timeout, &replyMsg);
-		if(replyMsg && status == ::CMSG_OK) {
+		if(replyMsg && (status == ::CMSG_OK)) {
 			result = replyMsg.GetResult<T>();
 		} else if(replyMsg == nullptr) {
 			std::cerr << name.get() << " not subscribed to a CMsg Server\n";

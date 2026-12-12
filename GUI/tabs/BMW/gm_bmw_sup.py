@@ -185,7 +185,7 @@ class SuperCycle(tk.Frame):
         self._SendMsgToBox(f"Super Cycle: Loading Coil {coil.GetName()}")
         self._active_coils[coil] =  SuperCycleActiveCoil(ampl)
         self._RequestAmpl(coil, ampl)
-        self._sender.SendUpdateMsg(coil, BMWSubSys.CYCL, 80)
+        self._sender.SendUpdateMsg(coil, BMWSubSys.CYCL, 511)
 
     def SetDuration(self, dur: int):
         if self._state != SuperCycleState.CONFIG:

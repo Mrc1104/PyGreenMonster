@@ -65,6 +65,36 @@ WAVE_TO_UNIT_DICT: dict[WaveformType,BMWUnits] = {
         WaveformType.Sine: BMWUnits.A,
         WaveformType.Ramp: BMWUnits.V
 }
+
+class BMWDataEnum(IntEnum):
+	BMW_TRIG_ARMED     = 0
+	BMW_SEQ_INDEX      = 1
+	BMW_CLEAN          = 2
+	BMW_COIL1_ID       = 3
+	BMW_COIL2_ID       = 4
+	BMW_COIL1_WAVEFORM = 5
+	BMW_COIL2_WAVEFORM = 6
+	BMW_COIL1_AMP      = 7
+	BMW_COIL2_AMP      = 8
+	BMW_FREQ           = 9
+	BMW_PHASE          = 10
+	BMW_PERIOD         = 11
+	BMW_PHASE_NUM      = 12
+	BMW_PHASE_CNT      = 13
+	BMW_CYCLE_CNT      = 14
+	BMW_CYCLE_NUM      = 15
+	BMW_FFB_ENABLE     = 16
+
+class BMWDataVar(ctypes.Structure):
+    _fields_ = [("var"    , ctypes.c_int),
+                ("success", ctypes.c_bool),
+                ("value"  , ctypes.c_int)]
+    def __repr__(self):
+        return '({0}, {1}, {2})'.format(BMWDataEnum(self.var).name, self.success, self.value)
+
+SetBMWValue = wrap_function(BMWLib, "SetBMWValue", BMWDataVar  , [ctypes.c_void_p, ctypes.c_int, ctypes.c_int])
+GetBMWValue = wrap_function(BMWLib, "GetBMWValue", BMWDataVar  , [ctypes.c_void_p, ctypes.c_int])
+
 class BMWMsg(ctypes.Structure):
     _fields_ = [("coil"    , ctypes.c_void_p),
                 ("msg_type", ctypes.c_int),
