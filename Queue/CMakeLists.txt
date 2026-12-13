@@ -55,12 +55,4 @@ foreach(file ${exefiles})
     target_compile_options(${filelower} PUBLIC -fPIC)
   endif()
 
-  install(TARGETS ${filelower}
-    DESTINATION ${CMAKE_INSTALL_BINDIR}
-  )
 endforeach()
-
-#----------------------------------------------------------------------------
-# Remex library Python Bindings
-#
-add_binding_dep(${PROJECT_NAME} ThQueue.py ${CMAKE_CURRENT_SOURCE_DIR} ${PYTHON_LIBRARY_DIR})
