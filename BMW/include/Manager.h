@@ -7,6 +7,7 @@
 #include "GlobalEnable.h"
 #include "MetaData.h"
 #include <vector>
+#include <span>
 namespace BMW
 {
 	class Coil;
@@ -17,7 +18,7 @@ namespace BMW
 			std::size_t items_;
 			BMW::Coil* coils_;
 		public:
-			CoilMemManager(Sender<BMWMsg> sender);
+			CoilMemManager();
 			~CoilMemManager();
 			CoilMemManager(CoilMemManager const&) = delete;
 			CoilMemManager(CoilMemManager&&) = delete;
@@ -25,6 +26,7 @@ namespace BMW
 			CoilMemManager& operator=(CoilMemManager&&) = delete;
 
 	    	Coil* GetListofCoils(std::size_t& size);
+			std::span<Coil> GetSpanofCoils();
 		};
 
 		// How We communicate with Python
@@ -43,12 +45,6 @@ namespace BMW
 		// Worker thread
 		InterruptThread worker_;
 
-		void HandleMsg(BMWMsg& msg);
-		void HandleRequestMsg(BMWMsg& msg);
-		void HandleUpdateMsg(BMWMsg& msg);
-
-		bool CheckMsgHealth(BMWMsg& msg);
-
 		Manager();
 		~Manager();
 	public:
@@ -63,6 +59,7 @@ namespace BMW
 		void CleanUp();
 
 	    Coil* GetListofCoils(std::size_t& size);
+		std::span<Coil> GetSpanofCoils();
 	};
 };
 

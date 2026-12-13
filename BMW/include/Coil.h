@@ -1,58 +1,42 @@
 #pragma once
 #include "MetaData.h"
-#include "Waveforms.h"
-#include "Cycles.h"
-#include "Status.h"
-#include "Frequency.h"
-#include "Amplitude.h"
-#include "TriggerState.h"
-#include "Sender.h"
-#include "BMWMessages.h"
-#include "TrigStateController.h"
+#include "Parameter.h"
+#include <functional>
 
 namespace BMW
 {
 	class Coil
 	{
-		Meta const& meta_;
-		Sender<BMWMsg> sender_;
-		// State state_;
-		Waveform wave_;
-		Amplitude ampl_;
-		Cycles cycles_;
-		Frequency freq_;
-		// TriggerState trig_;
-		TrigStateController trig_state_;
-
-		bool isEnergyModulator() const;
+		Meta meta_;
+    	CoilParameter<BMWParams::Amplitude> ampl_;
+    	CoilParameter<BMWParams::Frequency> freq_;
+    	CoilParameter<BMWParams::Cycles>    cycl_;
+    	CoilParameter<BMWParams::Waveform>  wave_;
+    	CoilParameter<BMWParams::State>     stat_;
 	public:
-		Coil(Meta const& meta, Sender<BMWMsg> sender);
-		Coil(Meta&& meta) = delete;
-		Coil(Coil const&) = default;
-		Coil& operator=(Coil const&) = default;
-		~Coil();
-		void SetAmplitude(double const input);
-		void SetWave(WaveformType const input);
-		void SetFrequency(double const input);
-		void SetCycles(std::size_t const input);
-		void SetTriggerState(TrigState const state);
-
-		void SetAmplitude(Message& msg);
-		void SetWave(Message& msg);
-		void SetFrequency(Message& msg);
-		void SetCycles(Message& msg);
-		void SetTriggerState(Message& msg);
-
-		void RequestAmplitude();
-		void RequestWave();
-		void RequestFrequency();
-		void RequestCycles();
-		void RequestTriggerState();
-		void RequestStatus();
-
+    	using PutCallback = std::function<void(int status)>;
+		template<typename valueType>
+    	using GetCallback = std::function<void(int status, valueType value)>;
+		
+		Coil(Meta const& meta);
+		
 		const char* GetName() const;
 		int GetID() const;
 		Modtype GetModType() const;
+		bool isEnergyModulator() const;
+
+		void SetAmplitude(double const input, PutCallback callback);
+		void SetWaveform(WaveType const input, PutCallback callback);
+		void SetFrequency(double const input, PutCallback callback);
+		void SetCycles(std::size_t const input, PutCallback callback);
+		void SetTriggerState(TriggerStat const state, PutCallback callback);
+
+		void GetAmplitude(GetCallback<double> callback);
+		void GetWave(GetCallback<WaveType> callback);
+		void GetFrequency(GetCallback<double> callback);
+		void GetCycles(GetCallback<std::size_t> callback);
+		void GetTriggerState(GetCallback<CoilState> callback);
+
 	};
 
 };

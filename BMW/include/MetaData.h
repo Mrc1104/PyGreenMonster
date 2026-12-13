@@ -79,5 +79,7 @@ inline auto MetaData::GetHallC() const
 
 std::string stringify(TrimCard card);
 std::string stringify(TrimChan chan);
+std::string stringify(Modtype mod);
+
 
 }; //namespace BMW

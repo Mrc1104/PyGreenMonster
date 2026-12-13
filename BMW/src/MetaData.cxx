@@ -37,6 +37,18 @@ std::string BMW::stringify(BMW::TrimChan chan) {
 	return str;
 };
 
+std::string BMW::stringify(Modtype mod)
+{
+	std::string str;
+	switch(mod) {
+		case BMWCoil  : str = "BMWCoil"  ; break;
+		case BMWEnergy: str = "BMWEnergy"; break;
+		case BMWEmpty : str = "BMWEmpty" ; break;
+	}
+	return str;
+}
+
+
 MetaData const& MetaData::Instance()
 {
 	static MetaData instance;
